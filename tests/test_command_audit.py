@@ -116,18 +116,25 @@ class CommandAuditTests(unittest.TestCase):
         self.assertEqual(len(self.events('command_start')), 4)
         self.assertEqual(len({r['pid'] for r in self.events()}), 4)
 
-    def test_file_identity_hashes_small_inputs_only(self):
+    def test_file_metadata_does_not_read_or_checksum_inputs(self):
         small = self.root / 'assembly.fasta'; small.write_text('>x\nACGT\n')
         large = self.root / 'reads.fastq'
         with large.open('wb') as stream: stream.truncate(1024 * 1024 + 1)
-        self.assertIsNotNone(audit.file_identity(small)['sha256'])
-        self.assertIsNone(audit.file_identity(large)['sha256'])
+        with patch.object(Path, 'read_bytes', side_effect=AssertionError('Must not read input contents')):
+            for path in (small, large, self.root, self.root / 'missing'):
+                metadata = audit.file_identity(path)
+                self.assertEqual(metadata['path'], str(path))
+                self.assertNotIn('sha256', metadata)
+                self.assertNotIn('checksum_status', metadata)
+        self.assertEqual(audit.file_identity(small)['size_bytes'], small.stat().st_size)
+        self.assertEqual(audit.file_identity(self.root / 'missing')['metadata_status'], 'unavailable')
 
     def test_start_nested_finish_provenance_and_incomplete(self):
         os.environ.pop(audit.ENV)
         path, owned = audit.start(self.root, 'identify', ['--outdir', str(self.root)])
         self.journal = Path(path)
         self.assertTrue(owned)
+        self.assertNotIn('checksum_policy', self.events('execution_start')[0])
         self.assertEqual(self.journal.stat().st_mode & 0o777, 0o600)
         self.assertEqual(audit.start(self.root, 'nested', []), (str(self.journal.resolve()), False))
         (self.root / 'versions.json').write_text('{"samtools":"1.22"}')

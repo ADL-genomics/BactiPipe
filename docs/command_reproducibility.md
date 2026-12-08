@@ -49,12 +49,13 @@ machine-specific paths, and preserve flags, redirected inputs/outputs and thread
 settings. Implicit third-party defaults belong to that tool version. Algorithms
 may still vary with platform, scheduling and stochastic behavior.
 
-Only small existing command-argument files (at most 1 MiB) receive new SHA-256
-hashes here. Large FASTQs/database indexes are not reread solely for logging;
-their hashes remain explicitly unknown unless already available in other
-provenance. Existing assembly hashes are retained. Directory size/mtime is not
-a content identity. Reference identities/manifests and original data must be
-retained separately; the journal cannot recover deleted inputs.
+The command logger does not compute input-file checksums or emit checksum-status
+placeholders. File arguments retain their paths and available size/mtime metadata;
+the focus is commands, options, versions, outcomes and analysis policies. Existing
+scientific provenance is preserved, including any checksums it already contains.
+Archive-integrity checks remain unchanged. Directory size/mtime is not a content
+identity. Reference manifests and original data must be retained separately;
+the journal cannot recover deleted inputs.
 
 The logger captures commands BactiPipe launches, not every internal command of
 a third-party executable. Direct library/script use without an initialized

@@ -6,7 +6,6 @@ It never changes tool arguments, streams, environment or return/exception policy
 from __future__ import annotations
 
 import fcntl
-import hashlib
 import inspect
 import json
 import os
@@ -99,17 +98,14 @@ def record(event, **fields):
 
 
 def file_identity(path):
+    """Describe a path without reading or checksumming its contents."""
     path = Path(path)
-    result = {'path': str(path), 'sha256': None}
+    result = {'path': str(path)}
     try:
         stat = path.stat()
         result.update(size_bytes=stat.st_size, mtime_ns=stat.st_mtime_ns)
-        if path.is_file() and stat.st_size <= 1024 * 1024:
-            result['sha256'] = hashlib.sha256(path.read_bytes()).hexdigest()
-        else:
-            result['checksum_status'] = 'not_computed_large_file_or_directory'
     except OSError:
-        result['checksum_status'] = 'unavailable'
+        result['metadata_status'] = 'unavailable'
     return result
 
 
@@ -126,8 +122,7 @@ def start(directory, command, options):
     os.environ[ENV] = str(path.resolve())
     from bactipipe.reproducibility import source_identity, database_identity
     record('execution_start', pipeline=source_identity(), workflow=command,
-           argv=safe_argv(options), cwd=os.getcwd(), database=database_identity(),
-           checksum_policy='Only files up to 1 MiB are hashed here; larger-file checksums remain unknown unless supplied by existing provenance.')
+           argv=safe_argv(options), cwd=os.getcwd(), database=database_identity())
     return str(path), True
 
 
