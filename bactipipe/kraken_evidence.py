@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 import os
-import subprocess
+from bactipipe import command_audit as subprocess
 from pathlib import Path
 from typing import Mapping, Sequence
 

@@ -9,6 +9,7 @@ from pathlib import Path
 import random
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from bactipipe.illumina_parallel import Resources, SampleJob, prepare_batch
 
@@ -32,7 +33,19 @@ class ParallelSmoke(unittest.TestCase):
                               assembler, 'smoke', 28, 2, 4) for assembler in ('Skesa', 'Spades')]
             jobs.append(SampleJob('bad', (str(root / 'missing.fastq'),), str(root / 'qc'),
                                   str(root / 'assemblies'), 'Skesa', 'smoke', 28, 1, 4))
-            outcomes = prepare_batch(jobs, Resources(4, 2, 2, 4, 8), report=print)
+            journal = root / 'commands.jsonl'
+            with patch.dict(os.environ, {'BACTIPIPE_COMMAND_AUDIT': str(journal)}):
+                outcomes = prepare_batch(jobs, Resources(4, 2, 2, 4, 8), report=print)
+            events = [json.loads(line) for line in journal.read_text().splitlines()]
+            starts = [row for row in events if row['event'] == 'command_start']
+            for tool in ('skesa', 'spades'):
+                self.assertTrue(any(tool in row['command'].lower() and row['stage'] == 'assembly'
+                                    for row in starts))
+            finished = {row['command_id'] for row in events if row['event'] == 'command_end'}
+            self.assertTrue(all(row['command_id'] in finished for row in starts))
+            for job in jobs[:2]:
+                transcript = (Path(job.qc_root) / job.sample / 'illumina_worker.stdout.log').read_text()
+                self.assertIn('BACTIPIPE_COMMAND', transcript)
             for job in jobs[:2]:
                 result = outcomes[job.sample]
                 self.assertIsNone(result['failure'], result)

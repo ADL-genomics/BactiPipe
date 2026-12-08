@@ -1,6 +1,6 @@
 from bactipipe.scripts.utils import time_print, simple_print, logger
 from Bio import SeqIO
-import subprocess
+from bactipipe import command_audit as subprocess
 import os
 import csv
 import shlex
@@ -206,6 +206,8 @@ def assemble(sample, reads, assembly_dir, assembler, sequencer, cpus=24, logfile
             filter_genome(input_fasta=draft_assembly, output_fasta=finalAssembly, min_length=400)
         else:
             message2 = f'The assembly file for the sample {sample} exists already. Skipping the assembly!\n'
+            subprocess.record('reuse', stage='assembly', sample=sample, evidence=finalAssembly,
+                              reason='existing assembly; existing CLI resume policy')
             # log.write(message2 + '\n')
             if single:
                 time_print(message2)
@@ -272,6 +274,8 @@ def checkM_stats(genomes_dir, outdir, cpus=24, logfile=None, exclude_samples=())
                 logger(log, message)
                 time_print(message)
                 checkM_done = True
+                subprocess.record('reuse', stage='assembly_qc', evidence=checkM_out,
+                                  reason='existing CheckM output; existing CLI resume policy')
     if not checkM_done:
         info3 = f"Running: {shlex.join(cmd)} > {checkM_out}"
         time_print(info3, s_type='command')
@@ -362,7 +366,8 @@ def make_summary(
             )
             quality_display = "N/A" if avqc == "N/A" else f"{float(avqc):.2f}"
 
-            writer.writerow([sample, quality_display, organism, hit, match_display, cov_display, f"{min_depth}X", completeness, contamination, final_verdict, "Fail" if tax_confirm == "Contamination" else "Review" if tax_confirm == "MixedSignalReview" else "Pass", control_qc if control else "N/A"])
+            report_hit = 'No Identification' if interpretation['identification'] == 'unresolved' else hit
+            writer.writerow([sample, quality_display, organism, report_hit, match_display, cov_display, f"{min_depth}X", completeness, contamination, final_verdict, "Fail" if tax_confirm == "Contamination" else "Review" if tax_confirm == "MixedSignalReview" else "Pass", control_qc if control else "N/A"])
 
             simple_print(f'{sample} :: QC {final_verdict}!\n', final_verdict)
             logger(log, f'{sample} :: QC {final_verdict}!', final_verdict, mode="simple")

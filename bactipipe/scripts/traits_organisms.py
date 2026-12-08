@@ -1,5 +1,6 @@
 """Exact AMR organism matching and reviewed VirulenceFinder database selection."""
 import re
+from bactipipe.downstream_organisms import canonical_name, detect_tool_name, display_name
 
 
 VF_DATABASES = {
@@ -12,26 +13,27 @@ VF_DATABASES = {
     "Staphylococcus_aureus": "s.aureus_exoenzyme,s.aureus_hostimm,s.aureus_toxin",
 }
 
+CUSTOM_VF_ORGS = {"Mannheimia_haemolytica"}
+
+
+def has_curated_mannheimia(value):
+    return canonical_name(value, 'detect') == 'Mannheimia_haemolytica'
+
 
 def organism_key(value):
     return "_".join(str(value or "").split()).casefold()
 
 
-SIMPLE_NAMES = {
-    'salmonella_enterica': 'Salmonella',
-    'escherichia_coli': 'Escherichia',
-}
-
-
 def display_organism_name(value):
     """Readable input names; preserve species distinctions where tools need them."""
-    return SIMPLE_NAMES.get(organism_key(value), str(value).replace('_', ' '))
+    return display_name(value, 'detect')
 
 
 def amrfinder_organism(value, supported):
     # No genus guessing: Enterococcus must not become E. faecalis/faecium.
     lookup = {organism_key(item): item for item in supported}
-    exact = lookup.get(organism_key(value))
+    exact = (lookup.get(organism_key(canonical_name(value, 'detect')))
+             or lookup.get(organism_key(detect_tool_name(value))))
     if exact:
         return exact
     # Only the reviewed legacy group aliases may bridge a species/group name.
@@ -41,7 +43,7 @@ def amrfinder_organism(value, supported):
 
 
 def virulence_databases(value):
-    key = organism_key(value)
+    key = organism_key(detect_tool_name(value))
     exact = {organism_key(name): db for name, db in VF_DATABASES.items()}
     if key in exact:
         return exact[key]

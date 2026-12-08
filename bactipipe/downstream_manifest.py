@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from .downstream_organisms import canonical_name, resolve_manifest_name, is_unregistered_abbreviation
 from hashlib import sha256
 from pathlib import Path
 from typing import Iterable
@@ -38,6 +39,14 @@ class DownstreamCohort:
     organism: str
     samples: tuple[DownstreamSample, ...]
     options: dict[str, object]
+    _signature_organism: str | None = None
+
+    def __post_init__(self):
+        # Preserve historical manifest fingerprints while using exact identities
+        # for tool adapters. Labels alone must not invalidate saved analyses.
+        if self._signature_organism is None:
+            object.__setattr__(self, '_signature_organism', resolve_manifest_name(self.organism, self.command))
+        object.__setattr__(self, 'organism', canonical_name(self.organism, self.command))
 
     @property
     def reference(self) -> DownstreamSample | None:
@@ -54,7 +63,7 @@ class DownstreamCohort:
             "schema_version": 1,
             "cohort_id": self.cohort_id,
             "command": self.command,
-            "organism": self.organism,
+            "organism": self._signature_organism,
             "options": self.options,
             "samples": [sample.__dict__ for sample in self.samples],
         }
@@ -70,6 +79,7 @@ _HEADER_ALIASES = {
     "analysis command": "command",
     "command": "command",
     "organism": "organism",
+    "organism_name": "organism_name",
     "other organism": "other_organism",
     "other_organism": "other_organism",
     "sample": "sample_id",
@@ -227,8 +237,8 @@ def _build_cohort(cohort_id: str, records: list[dict[str, str]]) -> DownstreamCo
         )
 
     command = _single_value(records, "command", cohort_id).casefold()
-    organism = _single_value(records, "organism", cohort_id)
-    other_organism = _single_value(records, "other_organism", cohort_id)
+    organism = _organism_value(records, "organism", cohort_id, command)
+    other_organism = _organism_value(records, "other_organism", cohort_id, command)
     if command not in COMMANDS:
         raise DownstreamManifestError(
             f"Cohort {cohort_id!r}: command must be 'relate' or 'detect'."
@@ -245,6 +255,22 @@ def _build_cohort(cohort_id: str, records: list[dict[str, str]]) -> DownstreamCo
         raise DownstreamManifestError(
             f"Cohort {cohort_id!r}: other_organism may be used only when organism is Other."
         )
+
+    if is_unregistered_abbreviation(organism):
+        raise DownstreamManifestError(f'Cohort {cohort_id!r}: unregistered organism abbreviation; use the full species name.')
+    signature_organism = resolve_manifest_name(organism, command)
+    explicit_name = _organism_value(records, 'organism_name', cohort_id, command)
+    if explicit_name:
+        # Primary conversion retains legacy routing keys solely for stable IDs.
+        # Only reviewed equivalent presets may carry a more explicit label.
+        canonical = canonical_name(explicit_name, command)
+        from .downstream_organisms import detect_tool_name, equivalent_detection_profiles
+        equivalent = (canonical_name(organism, command) == canonical or
+                      (command == 'detect' and (canonical_name(organism) == detect_tool_name(canonical)
+                                               or equivalent_detection_profiles(organism, canonical))))
+        if not equivalent:
+            raise DownstreamManifestError(f'Cohort {cohort_id!r}: organism_name conflicts with organism.')
+        organism = canonical
 
     # Sort only explicit display names; unnamed rows retain worksheet order.
     records = sorted(records, key=lambda r: (
@@ -312,7 +338,15 @@ def _build_cohort(cohort_id: str, records: list[dict[str, str]]) -> DownstreamCo
         organism=organism,
         samples=tuple(samples),
         options={name: value for name, value in options.items() if value is not None},
+        _signature_organism=signature_organism,
     )
+
+
+def _organism_value(records, key, cohort_id, command):
+    values = [record.get(key, '').strip() for record in records if record.get(key, '').strip()]
+    if len({canonical_name(value, command) for value in values}) > 1:
+        raise DownstreamManifestError(f'Cohort {cohort_id!r}: conflicting {key} values.')
+    return values[0] if values else ''
 
 
 def _single_value(records: list[dict[str, str]], key: str, cohort_id: str) -> str:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess
+from bactipipe import command_audit as subprocess
 import matplotlib
 import numpy as np
 import matplotlib.pyplot as plt

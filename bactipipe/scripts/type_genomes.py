@@ -14,8 +14,9 @@ import sys
 import logging
 import textwrap
 import shutil
-from bactipipe.scripts.caps import CAPS, supported_rows
-from bactipipe.mlst_catalog import resolve_mlst
+from bactipipe.scripts.caps import CAPS
+from bactipipe.downstream_organisms import canonical_name, relate_token, worksheet_names, is_unregistered_abbreviation
+from bactipipe.mlst_catalog import resolve_mlst, same_mlst_selection
 from bactipipe.scripts import ska as ska2
 from bactipipe.scripts.runner import run as _run, ensure_dir as _ensure_dir
 from bactipipe.scripts.serotyping import serotype_dispatch
@@ -23,6 +24,7 @@ import time
 from contextlib import contextmanager
 from datetime import datetime
 from bactipipe.reproducibility import database_identity, source_identity
+from bactipipe.command_audit import record
 from bactipipe.scripts import utils as U
 # ----------------------------
 # Data structures
@@ -900,6 +902,7 @@ def _build_argparser() -> argparse.ArgumentParser:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = _build_argparser()
     args = ap.parse_args(argv)
+    record('effective_options', workflow='relate', options=vars(args))
     if args.cgmlst_timeout <= 0:
         ap.error("--cgmlst-timeout must be greater than zero")
     started_at = datetime.now().astimezone()
@@ -919,9 +922,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             for r in catalog['species']], pad=2)
         return 0
     if args.list_organisms:
-        headers = ["organism", "uses_mlst", "mlst_scheme", "uses_cgmlst", "cgmlst_scheme", "serotyper"]
-        rows = supported_rows()  # you already normalized Nones inside this
-        _print_aligned_table(headers, rows, pad=2)
+        print('\n'.join([*worksheet_names(), 'Other']))
         return 0
 
     # --- validate required args only for real runs ---
@@ -965,7 +966,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     mlst_db_dir          = db_dir / "mlst_db"
     cgmlst_db_dir        = db_dir / "cgmlstfinder_db"
 
-    org = args.organism.lower()
+    if is_unregistered_abbreviation(args.organism):
+        ap.error('Unregistered organism abbreviation; enter the full species name.')
+    args.organism = canonical_name(args.organism, 'relate')
+    org = relate_token(args.organism)
     caps = CAPS.get(org, {})
     mlst_selection = resolve_mlst(args.organism, mlst_db_dir)
     need_mlst = bool(mlst_selection.get('scheme'))
@@ -1154,7 +1158,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     # --- Per-sample typing for ALL organisms ---
     prev_sero = _load_prev_map_2col(paths["serotypes_tsv"]) if args.resume else {}
     prev_mlst = _load_prev_map_1col(paths["mlst_tsv"])      if args.resume else {}
-    if previous_selection != mlst_selection and not (previous_selection is None and mlst_selection['status'] == 'configured'):
+    if not same_mlst_selection(previous_selection, mlst_selection) and not (previous_selection is None and mlst_selection['status'] == 'configured'):
         prev_mlst = {}  # Never reuse STs under another scheme/database snapshot.
     prev_cgst = _load_prev_map_1col(paths["cgmlst_tsv"])    if args.resume else {}
     # A failed/unavailable typing call is not a resumable success.
@@ -1192,7 +1196,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             serotype, formula = "NA", "NA"
         else:
             sero, formula, species = serotype_dispatch(
-                organism=args.organism,
+                organism=org,
                 genome=rec.genome_path,
                 outdir=paths["serotype_root"] / rec.sample,
                 db_root=Path(run_cfg["db_dir"]),
@@ -1233,7 +1237,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     Path(run_cfg["cgmlst_db_dir"]),
                     paths["tmpdir"],
                     logger,
-                    scheme=CAPS.get(args.organism.lower(), {}).get("cgmlst_scheme"),
+                    scheme=caps.get("cgmlst_scheme"),
                     env_name=run_cfg["envs"].get("cgmlst"),
                     timeout=args.cgmlst_timeout,
                 )

@@ -1,5 +1,5 @@
 import os
-import subprocess
+from bactipipe import command_audit as subprocess
 from bactipipe.scripts.utils import time_print, simple_print, logger
 from .config import DATA_DIR
 

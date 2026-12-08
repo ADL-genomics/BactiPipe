@@ -10,6 +10,10 @@ from bactipipe.downstream_manifest import _parse_rows, DownstreamManifestError, 
 
 
 class PrimaryDownstreamTests(unittest.TestCase):
+    def test_mannheimia_custom_detect_keeps_species(self):
+        self.assertEqual(organism_token('Mannheimia haemolytica', 'detect'), ('Mannheimia_haemolytica', ''))
+        self.assertEqual(organism_token('Mannheimia glucosida', 'detect'), ('Other', 'Mannheimia glucosida'))
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -47,7 +51,7 @@ class PrimaryDownstreamTests(unittest.TestCase):
             self.assertEqual([s.display_name for s in samples], ['A','Z'])
             self.assertEqual(samples[0].specimen, 'brain')
             self.assertEqual(samples[0].collection_date, '')
-        self.assertEqual(relate[0].organism, 'salmonella')
+        self.assertEqual(relate[0].organism, 'Salmonella_enterica')
         detect = next(c for c in cohorts if c.command=='detect')
         self.assertTrue(detect.options['detect_amr']); self.assertTrue(detect.options['detect_virulence'])
         self.assertFalse(detect.options['extended_virulence'])
@@ -78,9 +82,9 @@ class PrimaryDownstreamTests(unittest.TestCase):
         with self.assertRaisesRegex(DownstreamManifestError, 'Accession Number'): self.cohorts()
 
     def test_other_mapping_does_not_borrow_species_specific_scheme(self):
-        self.assertEqual(organism_token('Enterococcus cecorum', 'relate'), ('Other','Enterococcus'))
+        self.assertEqual(organism_token('Enterococcus cecorum', 'relate'), ('Other','Enterococcus cecorum'))
         self.assertEqual(organism_token('Enterococcus cecorum', 'detect', ('Enterococcus_faecium',)),
-                         ('Other','Enterococcus'))
+                         ('Other','Enterococcus cecorum'))
         self.assertEqual(organism_token('Salmonella enterica Typhimurium','relate'), ('salmonella',''))
 
     def test_stable_ids_and_named_first_unnamed_sheet_order(self):

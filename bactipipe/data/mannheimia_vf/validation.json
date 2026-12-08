@@ -1,0 +1,8 @@
+{
+  "reference_genomes": 82,
+  "labeled_concordant": 81,
+  "holdout_concordant": 20,
+  "existing_laboratory_calls_unchanged": true,
+  "summary_sha256": "3624ee621116e12549c2499fb49132dc1a7bfb63be92b082397e88db7d24eeec",
+  "clinical_validation": "NOT_VALIDATED"
+}

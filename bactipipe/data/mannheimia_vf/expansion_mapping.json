@@ -1,0 +1,530 @@
+[
+  {
+    "harvest_id": "MH_LKT_015c7050868c2c3a88aa",
+    "reference_id": "MHEX015c7050868c2c3a",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2163
+  },
+  {
+    "harvest_id": "MH_LKT_0166512c192f2727625d",
+    "reference_id": "MHEX0166512c192f2727",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_071aabb95e3764ccd812",
+    "reference_id": "MHEX071aabb95e3764cc",
+    "gene": "RTX_candidate_071aabb95e37",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2865
+  },
+  {
+    "harvest_id": "MH_LKT_07d4ca2a2e5db4633f35",
+    "reference_id": "MHEX07d4ca2a2e5db463",
+    "gene": "RTX_candidate_07d4ca2a2e5d",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_0d3851b3c41172d54f55",
+    "reference_id": "MHEX0d3851b3c41172d5",
+    "gene": "truncated_leukotoxin_candidate_0d3851b3c411",
+    "assignment": "truncated_annotation",
+    "added": true,
+    "length": 1530
+  },
+  {
+    "harvest_id": "MH_LKT_132233373794b4e69ef9",
+    "reference_id": "MHEX132233373794b4e6",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_1980e58341a09738f8c2",
+    "reference_id": "MHEX1980e58341a09738",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2865
+  },
+  {
+    "harvest_id": "MH_LKT_1a1676a89340e412c617",
+    "reference_id": "MHVF0022",
+    "gene": "lktB",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_2571e20174386cceac05",
+    "reference_id": "MHEX2571e20174386cce",
+    "gene": "RTX_candidate_2571e2017438",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 1179
+  },
+  {
+    "harvest_id": "MH_LKT_2925d08d386b5bb566ba",
+    "reference_id": "MHEX2925d08d386b5bb5",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2868
+  },
+  {
+    "harvest_id": "MH_LKT_2b83b42ae1145737d6ed",
+    "reference_id": "MHEX2b83b42ae1145737",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2163
+  },
+  {
+    "harvest_id": "MH_LKT_2d55cf28873b65027745",
+    "reference_id": "MHEX2d55cf28873b6502",
+    "gene": "RTX_candidate_2d55cf28873b",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 249
+  },
+  {
+    "harvest_id": "MH_LKT_3223230e0da7197af79a",
+    "reference_id": "MHEX3223230e0da7197a",
+    "gene": "leukotoxin_candidate_3223230e0da7",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 1437
+  },
+  {
+    "harvest_id": "MH_LKT_345b50d7f8a636609dc9",
+    "reference_id": "MHVF0019",
+    "gene": "lktA",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_3c02cb153f7b3c6bf2cb",
+    "reference_id": "MHEX3c02cb153f7b3c6b",
+    "gene": "RTX_candidate_3c02cb153f7b",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_40bff0808c3325e091aa",
+    "reference_id": "MHEX40bff0808c3325e0",
+    "gene": "RTX_candidate_40bff0808c33",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_41e0cc3d0b3af648b94d",
+    "reference_id": "MHEX41e0cc3d0b3af648",
+    "gene": "RTX_candidate_41e0cc3d0b3a",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_489a6062b46b849bac03",
+    "reference_id": "MHVF0020",
+    "gene": "lktA",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2865
+  },
+  {
+    "harvest_id": "MH_LKT_49d8ad8987e37c81fd2a",
+    "reference_id": "MHEX49d8ad8987e37c81",
+    "gene": "lktC",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 504
+  },
+  {
+    "harvest_id": "MH_LKT_572edf9df0c62c4f0c07",
+    "reference_id": "MHEX572edf9df0c62c4f",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_6539b8b99e2850d76e61",
+    "reference_id": "MHEX6539b8b99e2850d7",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_688f6302cb507f9a8a02",
+    "reference_id": "MHVF0017",
+    "gene": "lktA",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_6923be676d4eb690cdfc",
+    "reference_id": "MHEX6923be676d4eb690",
+    "gene": "RTX_candidate_6923be676d4e",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2865
+  },
+  {
+    "harvest_id": "MH_LKT_6a83d2ea3df39655bb5e",
+    "reference_id": "MHVF0023",
+    "gene": "lktB",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_6efec774416e0a167289",
+    "reference_id": "MHEX6efec774416e0a16",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_6f23eeab93e4640d7c15",
+    "reference_id": "MHEX6f23eeab93e4640d",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_6fd61ed270b21c1fcc0b",
+    "reference_id": "MHEX6fd61ed270b21c1f",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_70fe1fd6f53ec2ae4764",
+    "reference_id": "MHEX70fe1fd6f53ec2ae",
+    "gene": "RTX_candidate_70fe1fd6f53e",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_782cbb142f3ff1102ef2",
+    "reference_id": "MHEX782cbb142f3ff110",
+    "gene": "RTX_candidate_782cbb142f3f",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_7bde1159d077bbf0d478",
+    "reference_id": "MHEX7bde1159d077bbf0",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_83884619bd8ede4dd4d9",
+    "reference_id": "MHEX83884619bd8ede4d",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_84719d93370625ae55cd",
+    "reference_id": "MHEX84719d93370625ae",
+    "gene": "RTX_candidate_84719d933706",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_8498aace4c11daf54be8",
+    "reference_id": "MHVF0025",
+    "gene": "lktC",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 501
+  },
+  {
+    "harvest_id": "MH_LKT_86b7d73e2b895d6e4030",
+    "reference_id": "MHEX86b7d73e2b895d6e",
+    "gene": "lktC",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 501
+  },
+  {
+    "harvest_id": "MH_LKT_88e2d24ccb0895cc6350",
+    "reference_id": "MHEX88e2d24ccb0895cc",
+    "gene": "RTX_candidate_88e2d24ccb08",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_8f718cf53e0464ffc510",
+    "reference_id": "MHVF0027",
+    "gene": "lktD",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 1437
+  },
+  {
+    "harvest_id": "MH_LKT_9104c4b5b3538a6eed98",
+    "reference_id": "MHEX9104c4b5b3538a6e",
+    "gene": "RTX_candidate_9104c4b5b353",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_9d37023144d1717da709",
+    "reference_id": "MHEX9d37023144d1717d",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_a03165a3f5c712c872ba",
+    "reference_id": "MHEXa03165a3f5c712c8",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_a1fe8876e9cb241d7b75",
+    "reference_id": "MHEXa1fe8876e9cb241d",
+    "gene": "RTX_candidate_a1fe8876e9cb",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_a32c03d6047ddc181260",
+    "reference_id": "MHEXa32c03d6047ddc18",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_a36bbb68eb48eeb94081",
+    "reference_id": "MHEXa36bbb68eb48eeb9",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_aad153946745607ed296",
+    "reference_id": "MHEXaad153946745607e",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_abf0266cc1f4a4eb70ba",
+    "reference_id": "MHEXabf0266cc1f4a4eb",
+    "gene": "RTX_candidate_abf0266cc1f4",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 846
+  },
+  {
+    "harvest_id": "MH_LKT_af7513a391123b779858",
+    "reference_id": "MHEXaf7513a391123b77",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_bdadafe14362f35e2385",
+    "reference_id": "MHEXbdadafe14362f35e",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_be7073be61dd0073f072",
+    "reference_id": "MHEXbe7073be61dd0073",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_bf7382aa3cc442a078e2",
+    "reference_id": "MHEXbf7382aa3cc442a0",
+    "gene": "RTX_candidate_bf7382aa3cc4",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 99
+  },
+  {
+    "harvest_id": "MH_LKT_c0701e8a559f1dbf728f",
+    "reference_id": "MHEXc0701e8a559f1dbf",
+    "gene": "leukotoxin_candidate_c0701e8a559f",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 1167
+  },
+  {
+    "harvest_id": "MH_LKT_c0ea906b0a111c814595",
+    "reference_id": "MHEXc0ea906b0a111c81",
+    "gene": "RTX_candidate_c0ea906b0a11",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_c24ab5342f679b2dc09a",
+    "reference_id": "MHEXc24ab5342f679b2d",
+    "gene": "RTX_candidate_c24ab5342f67",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_c710c082732678e6b267",
+    "reference_id": "MHEXc710c082732678e6",
+    "gene": "RTX_candidate_c710c0827326",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_d5cd0eecef336d6fc083",
+    "reference_id": "MHEXd5cd0eecef336d6f",
+    "gene": "RTX_candidate_d5cd0eecef33",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 918
+  },
+  {
+    "harvest_id": "MH_LKT_d69106e256e9b736e7ac",
+    "reference_id": "MHEXd69106e256e9b736",
+    "gene": "leukotoxin_candidate_d69106e256e9",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 510
+  },
+  {
+    "harvest_id": "MH_LKT_d9a4581323b60c2f9fec",
+    "reference_id": "MHEXd9a4581323b60c2f",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_db64d96038b015ad268c",
+    "reference_id": "MHEXdb64d96038b015ad",
+    "gene": "RTX_candidate_db64d96038b0",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 1008
+  },
+  {
+    "harvest_id": "MH_LKT_dc05a2e9c42d24bb38ba",
+    "reference_id": "MHVF0021",
+    "gene": "lktB",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_e4db077a66f83cd490c1",
+    "reference_id": "MHEXe4db077a66f83cd4",
+    "gene": "lktB",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2127
+  },
+  {
+    "harvest_id": "MH_LKT_e63e6ac03bffc7edddfc",
+    "reference_id": "MHEXe63e6ac03bffc7ed",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_e94e73bff2351207906a",
+    "reference_id": "MHEXe94e73bff2351207",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_ea0a313f2193180b7e35",
+    "reference_id": "MHEXea0a313f2193180b",
+    "gene": "lktC",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 504
+  },
+  {
+    "harvest_id": "MH_LKT_ef85a6c4a97e5751b561",
+    "reference_id": "MHEXef85a6c4a97e5751",
+    "gene": "leukotoxin_candidate_ef85a6c4a97e",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 1746
+  },
+  {
+    "harvest_id": "MH_LKT_f125c5c5d19af23bb3ed",
+    "reference_id": "MHEXf125c5c5d19af23b",
+    "gene": "lktA",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_f83ccd0284abd1d2b536",
+    "reference_id": "MHVF0018",
+    "gene": "lktA",
+    "assignment": "identical_to_existing_reference",
+    "added": false,
+    "length": 2862
+  },
+  {
+    "harvest_id": "MH_LKT_f864dd644b2c5bf125bd",
+    "reference_id": "MHEXf864dd644b2c5bf1",
+    "gene": "RTX_candidate_f864dd644b2c",
+    "assignment": "unassigned_or_conflicting_gene_symbol",
+    "added": true,
+    "length": 2088
+  },
+  {
+    "harvest_id": "MH_LKT_f98a78fd5dbf4e594148",
+    "reference_id": "MHEXf98a78fd5dbf4e59",
+    "gene": "lktC",
+    "assignment": "explicit_gene_or_product_symbol",
+    "added": true,
+    "length": 504
+  }
+]

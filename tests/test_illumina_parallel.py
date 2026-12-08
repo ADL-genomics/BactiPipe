@@ -128,7 +128,7 @@ class IlluminaParallelTests(unittest.TestCase):
             root.mkdir(parents=True)
             result_path = root / 'illumina_preparation.json'
             result_path.write_text('{"sample":"S", "failure":null}')
-            with patch('subprocess.Popen', return_value=SimpleNamespace(returncode=0, stdout=[], wait=lambda: 0)) as run:
+            with patch('bactipipe.illumina_parallel.subprocess.Popen', return_value=SimpleNamespace(returncode=0, stdout=[], wait=lambda: 0)) as run:
                 with self.assertRaises(RuntimeError): _launch(job)
                 self.assertNotIn('start_new_session', run.call_args.kwargs)
                 self.assertNotIn('process_group', run.call_args.kwargs)

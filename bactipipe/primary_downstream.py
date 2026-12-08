@@ -9,27 +9,17 @@ import csv
 from hashlib import sha256
 from io import StringIO
 import re
+from functools import lru_cache
+from pathlib import Path
+import json
 
 from .downstream_manifest import DownstreamManifestError, _parse_rows
-from .organism_names import expected_organism_name
 from .scripts.caps import CAPS
 from .sample_table import is_footer
+from .downstream_organisms import canonical_name, detect_tool_name, relate_token, equivalent_detection_profiles
 
 
-RELATE_NAMES = {
-    'acinetobacter baumannii': 'abaumannii',
-    'clostridium perfringens': 'clostridium',
-    'campylobacter fetus': 'cfetus', 'campylobacter jejuni': 'cjejuni',
-    'escherichia coli': 'ecoli', 'klebsiella pneumoniae': 'klebsiella',
-    'listeria monocytogenes': 'listeria', 'pasteurella multocida': 'pmultocida',
-    'salmonella enterica': 'salmonella',
-    'staphylococcus epidermidis': 'sepidermidis',
-    'staphylococcus aureus': 'saureus',
-    'staphylococcus pseudintermedius': 'spseudintermedius',
-    'streptococcus equi subsp. zooepidemicus': 'szooepidemicus',
-    'ornithobacterium rhinotracheale': 'orhinotracheale',
-}
-HEADERS = ('cohort_id', 'command', 'organism', 'other_organism', 'sample_id',
+HEADERS = ('cohort_id', 'command', 'organism', 'other_organism', 'organism_name', 'sample_id',
            'display_name', 'specimen', 'role', 'reference_name', 'run_ani',
            'run_ska', 'run_cgmlst', 'detect_amr', 'detect_virulence',
            'extended_virulence', 'abricate_resfinder', 'abricate_card')
@@ -55,20 +45,53 @@ def report_order(rows, *, name_index=1):
 
 
 def organism_token(entered, command, detect_organisms=()):
-    name = expected_organism_name(entered)
+    name = canonical_name(entered, command).replace('_', ' ')
     if command == 'relate':
-        token = RELATE_NAMES.get(name)
+        token = relate_token(name)
         if token and token in CAPS:
             return token, ''
     else:
+        from bactipipe.scripts.traits_organisms import CUSTOM_VF_ORGS
+        detect_organisms = set(detect_organisms) | CUSTOM_VF_ORGS
         lookup = {value.replace('_', ' ').casefold(): value for value in detect_organisms}
-        token = lookup.get(name) or lookup.get(name.split(' ')[0])
+        token = lookup.get(name.casefold()) or lookup.get(detect_tool_name(name).replace('_', ' ').casefold())
         if token:
             return token, ''
     # Unsupported species must not borrow a scheme from a different species.
-    # Both CLIs support generic analysis for an unlisted genus.
-    genus = name.split(' ')[0] if name else 'Unknown'
-    return 'Other', genus.capitalize()
+    # Preserve full species for installed MLST lookup and exact tool support.
+    return 'Other', name or 'Unknown'
+
+
+def _compatible_primary_token(entered, command, detect_organisms):
+    """Keep old automatic cohort identities only when tool selection is equal."""
+    token = organism_token(entered, command, detect_organisms)
+    if command != 'detect':
+        return token
+    name = canonical_name(entered).replace('_', ' ').casefold()
+    from .scripts.traits_organisms import CUSTOM_VF_ORGS
+    lookup = {value.replace('_', ' ').casefold(): value for value in set(detect_organisms) | CUSTOM_VF_ORGS}
+    previous = lookup.get(name) or lookup.get(name.split(' ')[0])
+    legacy = (previous, '') if previous else ('Other', name.split(' ')[0].capitalize() or 'Unknown')
+    legacy_name = legacy[1] if legacy[0] == 'Other' else legacy[0]
+    if equivalent_detection_profiles(legacy_name, canonical_name(entered)):
+        return legacy
+    return token
+
+
+@lru_cache(maxsize=1)
+def _conversion_code_identity():
+    root = Path(__file__).parent
+    digest = sha256()
+    for relative in ('primary_downstream.py', 'organism_names.py', 'sample_table.py',
+                     'downstream_manifest.py', 'downstream_organisms.py', 'scripts/traits_organisms.py', 'scripts/caps.py'):
+        digest.update(relative.encode())
+        digest.update((root / relative).read_bytes())
+    return digest.hexdigest()
+
+
+def conversion_identity(detect_organisms=()):
+    """Workbook caches must also identify the parser and organism catalogue."""
+    return sha256(json.dumps([_conversion_code_identity(), sorted(set(detect_organisms))]).encode()).hexdigest()
 
 
 def primary_downstream_tsv(path, *, detect_organisms=()):
@@ -137,16 +160,17 @@ def primary_downstream_tsv(path, *, detect_organisms=()):
                 entered = cell('other bacteria species') or entered
             accession = sid.rsplit('-', 1)[0] if '-' in sid else sid
             for command in dict.fromkeys('detect' if req == 'D' else 'relate' for req in requests):
-                organism, other = organism_token(entered, command, detect_organisms)
+                organism, other = _compatible_primary_token(entered, command, detect_organisms)
                 references = {}
                 if command == 'relate':
                     for req in requests:
                         for reference in refs.get(req, []):
                             references.setdefault(reference.casefold(), reference)
                 reference_keys = tuple(sorted(references))
-                key = (accession, command, organism, other, reference_keys)
+                key = (accession, command, organism, other, reference_keys, canonical_name(entered, command))
                 group = grouped.setdefault(key, {'references': [references[k] for k in reference_keys], 'rows': []})
                 record = dict(command=command, organism=organism, other_organism=other,
+                              organism_name=canonical_name(entered, command),
                               sample_id=sid, display_name=cell('isolate id'),
                               specimen=cell('host and source'), role='sample')
                 if command == 'relate':
@@ -162,9 +186,12 @@ def primary_downstream_tsv(path, *, detect_organisms=()):
         writer = csv.DictWriter(output, fieldnames=HEADERS, delimiter='\t', lineterminator='\n')
         writer.writeheader()
         for key, group in grouped.items():
-            accession, command, organism, other, _ = key
+            accession, command, organism, other, _, _ = key
             # Stable identity per organism/reference, independent of row order or other cohorts.
-            suffix = sha256(repr(key).encode()).hexdigest()[:10]
+            # A genus cohort may remain the same only when it describes one
+            # exact identity. Multiple species must form separate cohorts.
+            identity_key = key[:5] if sum(k[:5] == key[:5] for k in grouped) == 1 else key
+            suffix = sha256(repr(identity_key).encode()).hexdigest()[:10]
             cohort_id = f'{accession[:48]}-{command}-{suffix}'
             records = group['rows']
             if command == 'relate' and len(records) == 1 and not group['references']:
@@ -178,6 +205,7 @@ def primary_downstream_tsv(path, *, detect_organisms=()):
                     ref_sid = 'REF-' + ref_sid
                 used_ids.add(ref_sid)
                 writer.writerow(dict(cohort_id=cohort_id, command=command, organism=organism,
+                                     organism_name=records[0]['organism_name'],
                                      other_organism=other, sample_id=ref_sid, display_name='reference',
                                      role='reference', reference_name=ref))
             for record in records:

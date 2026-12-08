@@ -1,6 +1,6 @@
 import os
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 from bactipipe.scripts.utils import fastq_metrics, filtlong_with_metrics, merge_gz_fastqs, merge_gz_fastqs_s3, logger as file_logger
 from bactipipe.nanopore_quality import filtlong_min_mean_identity
 
@@ -27,7 +27,8 @@ def qc_nano(
     cpus="8",
     s3=False,
     bucket=None,
-    logfile=None
+    logfile=None,
+    qc_cap=None,
 ):
     s_name = os.path.basename(output_fastq).replace(".gz", "").replace(".fastq", "")
     # Filtlong expects mean percent correctness, not a Phred-scale number.
@@ -102,10 +103,23 @@ def qc_nano(
             # Trim reads using Filtlong. Unknown organisms intentionally omit
             # size-dependent target-bases/downsampling arguments.
             trimmed_output = output_fastq 
+            cap_size = qc_cap['genome_size_bp'] if qc_cap else genome_size
+            if qc_cap:
+                from bactipipe.illumina_parallel import atomic_json
+                from pathlib import Path
+                atomic_json(Path(output_dir) / 'qc_cap.json', {
+                    **qc_cap, 'desired_coverage': desired_coverage,
+                    'target_bases': int(cap_size * desired_coverage) if cap_size else None,
+                })
+                subprocess.record('qc_cap', sample=s_name, decision=qc_cap,
+                                  desired_coverage=desired_coverage,
+                                  target_bases=int(cap_size * desired_coverage) if cap_size else None)
+                log(f"[{s_name}] QC cap size: {cap_size or 'unknown'} bp; source: "
+                    f"{qc_cap['source']}; previous execution: {qc_cap['previous_execution'] or 'none'}.")
 
             log(f"[{s_name}] Trimming reads using filtlong (version: {filtlong_version()})...")
             log(f"[{s_name}] Nanopore mean-read Q >= {min_avg_quality}; Filtlong mean identity >= {filtlong_quality}%.")
-            if genome_size is None:
+            if cap_size is None:
                 coverage_target = None
                 filtlong_command = [
                     "filtlong",
@@ -115,8 +129,8 @@ def qc_nano(
                     str(min_read_length),
                     fastq_file,
                 ]
-            elif total_bases < min_coverage * genome_size:
-                min_required_bases = min_coverage * genome_size
+            elif total_bases < min_coverage * cap_size:
+                min_required_bases = min_coverage * cap_size
                 log(f"[{s_name}] Insufficient data for {min_coverage}X coverage. Total bases available: {total_bases:,}. Required: {min_required_bases:,}.")
                 log(f"[{s_name}] Keeping the best 90% of reads...")
                 filtlong_command = ["filtlong", "--min_mean_q", filtlong_quality, "--keep_percent", "90", "--min_length", str(min_read_length), fastq_file]
@@ -125,7 +139,7 @@ def qc_nano(
             else:
                 log(f"[{s_name}] QC: Min quality = {min_avg_quality}, target coverage: {desired_coverage}X coverage")
                 coverage_target = desired_coverage
-                required_bases = int(coverage_target * genome_size)
+                required_bases = int(coverage_target * cap_size)
                 filtlong_command = ["filtlong", "--min_mean_q", filtlong_quality, "--target_bases", str(required_bases), "--min_length", str(min_read_length), fastq_file]
 
             try:
@@ -153,7 +167,7 @@ def qc_nano(
                 f.write(f"Trimmed Mean Quality per Read (Arithmetic): {m2['mean_q_per_read_arith']:.2f}\n")
                 f.write(f"Trimmed Mean Quality per Base (Arithmetic): {m2['mean_q_per_base_arith']:.2f}\n")
 
-            trim_coverage = int(trim_bases / genome_size) if genome_size else None
+            trim_coverage = int(trim_bases / cap_size) if cap_size else None
 
             # Check if the new quality meets the threshold
             if new_mean_quality >= min_avg_quality:
@@ -168,7 +182,7 @@ def qc_nano(
                     f"the assembled genome length. Average quality: {new_mean_quality:.2f}."
                 )
             else:
-                log(f"[{s_name}] Trimmed reads saved to {output_fastq} with {trim_coverage}X coverage and average quality {new_mean_quality:.2f}.")
+                log(f"[{s_name}] Trimmed reads saved to {output_fastq} with {trim_coverage}X relative to the QC-cap size and average quality {new_mean_quality:.2f}. Final reported depth uses the current assembly.")
             # Cleanup
             log(f"[{s_name}] Cleaning up intermediate files...")
             for item in clutter:
@@ -177,9 +191,12 @@ def qc_nano(
                         shutil.rmtree(item)
                     else:
                         os.remove(item)
-            if coverage_target is not None and coverage_target < min_coverage:
-                log(f"[{s_name}] Unable to achieve {min_avg_quality} average quality with minimum coverage of {min_coverage}X.")
+            if genome_size and trim_bases < min_coverage * genome_size:
+                log(f"[{s_name}] Retained yield is below the {min_coverage}X planning target. "
+                    "Assembly will still be attempted; final QC depth uses the assembled genome size.")
         else:
+            subprocess.record('reuse', stage='read_qc', sample=s_name,
+                              evidence=final_qual_file, reason='existing quality metrics; existing CLI resume policy')
             log(f"[{s_name}] Quality metrics file already exists. Skipping quality assessment.")
 
     except Exception as e:

@@ -6,7 +6,7 @@ import csv
 import json
 import os
 import re
-import subprocess
+from bactipipe import command_audit as subprocess
 from dataclasses import dataclass, fields
 from pathlib import Path
 from typing import Sequence

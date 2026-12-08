@@ -28,6 +28,7 @@ class NanoporeQCJob:
     cpus: int
     use_s3: bool = False
     bucket: str | None = None
+    qc_cap: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -112,6 +113,33 @@ def nanopore_qc_failure_reason(
     return None
 
 
+def insufficient_assembly_input(metrics_text, genome_size_bp, minimum_coverage):
+    """Explain a failed assembly using measured yield, not an invented depth.
+
+    This is diagnostic evidence, NOT a gate for assemblies that can succeed
+    below the reporting-depth threshold. Unknown genome sizes remain unknown.
+    """
+    try:
+        metrics = dict(line.split(":", 1) for line in metrics_text.splitlines() if ":" in line)
+        bases = float(metrics["Trimmed Total Bases"].strip().replace(",", ""))
+        size, threshold = float(genome_size_bp), float(minimum_coverage)
+        import math
+        if not all(math.isfinite(x) for x in (bases, size, threshold)):
+            return None
+        if bases < 0 or size <= 0 or threshold <= 0 or bases >= size * threshold:
+            return None
+        reads = metrics.get("Trimmed Reads", "").strip()
+        count = f"{int(reads.replace(',', '')):,} reads / " if reads else ""
+    except (ValueError, TypeError, KeyError):
+        return None
+    return (
+        f"Insufficient sequence data: {count}{bases:,.0f} retained bases; "
+        f"{size * threshold:,.0f} bases needed for the {threshold:g}X QC target "
+        f"using the expected genome size ({size:,.0f} bp). "
+        "No usable assembly was produced; assembled-genome depth is unavailable."
+    )
+
+
 def illumina_minimum_coverage(mean_quality: float, canonical_organism: str | None) -> int:
     """Return the established BactiPipe Illumina coverage threshold."""
 
@@ -140,7 +168,7 @@ def overall_quality_verdict(
     quality = quality_status([quality_verdict, coverage_verdict, completeness_verdict, contamination_verdict])
     if quality == "Fail":
         return "Fail"
-    return "Review" if quality != "Pass" or taxonomy_verdict in {"Fail", "Review"} else "Pass"
+    return "Review" if quality != "Pass" else "Pass"
 
 
 def write_execution_plan(
@@ -154,6 +182,7 @@ def write_execution_plan(
     desired_coverage: float | None = None,
     catalog_checksum: str = "N/A",
     assembly_uses_genome_size: bool = True,
+    qc_caps: dict | None = None,
 ) -> None:
     """Persist the exact per-sample size decisions used by the run."""
 
@@ -176,6 +205,9 @@ def write_execution_plan(
         "minimum_read_length",
         "minimum_coverage_depth",
         "qc_target_bases",
+        "qc_cap_genome_size_bp",
+        "qc_cap_source",
+        "qc_cap_previous_execution",
         "assembly_size_mode",
     ]
     with tmp_path.open("w", encoding="utf-8", newline="") as handle:
@@ -183,6 +215,8 @@ def write_execution_plan(
         writer.writeheader()
         for sample, entered, resolution in rows:
             genome_size = resolution.genome_size_bp
+            cap = (qc_caps or {}).get(sample, {})
+            cap_size = cap.get('genome_size_bp', genome_size)
             writer.writerow(
                 {
                     "sample": sample,
@@ -202,10 +236,13 @@ def write_execution_plan(
                     ),
                     "minimum_coverage_depth": min_coverage,
                     "qc_target_bases": (
-                        int(genome_size * desired_coverage)
-                        if genome_size is not None and desired_coverage is not None
+                        int(cap_size * desired_coverage)
+                        if cap_size is not None and desired_coverage is not None
                         else "N/A"
                     ),
+                    "qc_cap_genome_size_bp": cap_size if cap_size is not None else "N/A",
+                    "qc_cap_source": cap.get('source', 'database' if genome_size else 'size_independent'),
+                    "qc_cap_previous_execution": cap.get('previous_execution') or "N/A",
                     "assembly_size_mode": (
                         "known_genome_size"
                         if assembly_uses_genome_size and genome_size is not None

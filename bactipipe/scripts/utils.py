@@ -6,7 +6,7 @@ import boto3
 import shutil
 import logging
 import textwrap3
-import subprocess
+from bactipipe import command_audit as subprocess
 import pandas as pd
 from tqdm import tqdm
 from datetime import datetime
@@ -235,21 +235,24 @@ def excel_reader(filepath: str, platform: str = "nanopore"):
     header_row = None
     header_vals = None
 
-    for i in range(n_rows - header_lines + 1):
-        if header_lines == 1:
+    # Prefer a complete single-row header before trying the historical two-row
+    # Illumina layout. Never consume the first sample as a second header row.
+    aliases = {"NB Index": "Native Barcode Index", "Index Well": "UD Set A Index Well"}
+    for height in ((1, 2) if plat == "illumina" else (1,)):
+        for i in range(n_rows - height + 1):
             row_vals = [normalize(x) for x in raw.iloc[i]]
-            row_vals = ['Native Barcode Index' if x == 'NB Index' else x for x in row_vals]
-        else:
-            top = [normalize(x) for x in raw.iloc[i]]
-            bot = [normalize(x) for x in raw.iloc[i + 1]]
-            row_vals = [top[j] or bot[j] for j in range(n_cols)]
-        if all(col in row_vals for col in needed):
-            header_row = i
-            header_vals = row_vals
-            if plat == "nanopore" and idx_col in row_vals:
-                needed.append(idx_col)
-            if "Other Bacteria Species" in row_vals:
-                needed.append("Other Bacteria Species")
+            if height == 2:
+                bottom = [normalize(x) for x in raw.iloc[i + 1]]
+                row_vals = [row_vals[j] or bottom[j] for j in range(n_cols)]
+            row_vals = [aliases.get(x, x) for x in row_vals]
+            if all(col in row_vals for col in needed):
+                header_row, header_vals, header_lines = i, row_vals, height
+                if plat == "nanopore" and idx_col in row_vals:
+                    needed.append(idx_col)
+                if "Other Bacteria Species" in row_vals:
+                    needed.append("Other Bacteria Species")
+                break
+        if header_row is not None:
             break
 
     if header_row is None:
@@ -682,6 +685,8 @@ def filtlong_with_metrics(filtlong_cmd, out_fastq_path: str):
     and compute NanoPlot/MinKNOW-style metrics in one pass.
     Returns the same keys as fastq_metrics(...).
     """
+    subprocess.record('stream_output', stage='read_qc', tool='filtlong',
+                      output_fastq=out_fastq_path, transformation='FASTQ serialization with simultaneous Nanopore probability-based quality metrics')
     p = subprocess.Popen(
         filtlong_cmd,
         stdout=subprocess.PIPE,

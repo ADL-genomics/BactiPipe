@@ -10,7 +10,7 @@ def update_row(row, identification, *, platform='', quality=15, completeness=90,
     if identification.get('status') not in {'confirmed_species', 'no_confident_identification'}:
         return row
     confirmed = identification['status'] == 'confirmed_species'
-    row['Identified organism'] = identification['reported_organism'] if confirmed else 'No confident identification'
+    row['Identified organism'] = identification['reported_organism'] if confirmed else 'No Identification'
     row['% Match'] = str(identification['match_percent']) if confirmed else 'N/A'
     if confirmed and platform.lower() == 'illumina':
         from .scripts.qc_plan import illumina_minimum_coverage

@@ -3,7 +3,7 @@ from typing import Dict, Tuple, List, Optional
 import csv
 import logging
 from pathlib import Path
-import subprocess
+from bactipipe import command_audit as subprocess
 from bactipipe.scripts.utils import _fmt_int_commas
 
 def _parse_ska_distances(distances_tsv: Path, logger: logging.Logger) -> Dict[Tuple[str,str], Dict[str,str]]:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tempfile
+import os
 import unittest
 from pathlib import Path
 import json
@@ -17,13 +18,25 @@ class SampleUpdateTests(unittest.TestCase):
             run_name = "run-1"
             target = root / run_name
             self._write_result(target, run_name, {"S1": "old-one", "S2": "old-two"})
+            (target / 'qc_cap_history.json').write_text('{"old": true}')
+            journal = target / 'logs/reproducibility/fixture.jsonl'
+            journal.parent.mkdir(parents=True)
+            journal.write_text('before-copy\n')
 
             def fake_subprocess(command, check):
                 outdir = Path(command[command.index("--outdir") + 1]) / run_name
                 self._write_result(outdir, run_name, {"S2": "new-two"})
+                (outdir / 'qc_cap_history.json').write_text('{"updated": true}')
                 return SimpleNamespace(returncode=0)
 
-            with patch("bactipipe.scripts.sample_update.subprocess.run", side_effect=fake_subprocess):
+            from bactipipe.scripts.sample_update import _record_update
+            def late_record(*args):
+                _record_update(*args)
+                with journal.open('a') as stream:
+                    stream.write('after-copy\n')
+            with patch("bactipipe.scripts.sample_update.subprocess.run", side_effect=fake_subprocess), \
+                 patch('bactipipe.scripts.sample_update._record_update', side_effect=late_record), \
+                 patch.dict(os.environ, {'BACTIPIPE_COMMAND_AUDIT': str(journal)}):
                 run_qc_sample_update(
                     script_path=root / "runner.py",
                     argv=["--run_name", run_name, "--outdir", str(root), "--only-sample", "S2", "--update-existing"],
@@ -31,8 +44,10 @@ class SampleUpdateTests(unittest.TestCase):
                     run_name=run_name,
                     sample_names=["S2"],
                 )
+            self.assertEqual(journal.read_text(), 'before-copy\nafter-copy\n')
 
             self.assertEqual((target / "qc_out" / "S1" / "marker.txt").read_text(), "old-one")
+            self.assertEqual(json.loads((target / 'qc_cap_history.json').read_text()), {'updated': True})
             self.assertEqual((target / "qc_out" / "S2" / "marker.txt").read_text(), "new-two")
             summary = (target / f"{run_name}_qc_summary.tsv").read_text()
             self.assertIn("S1\told-one", summary)

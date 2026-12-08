@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-import os, sys, argparse, json, subprocess
+import os, sys, argparse, json
+from bactipipe import command_audit as subprocess
 import multiprocessing as mp
 from datetime import datetime
 from pathlib import Path
 
 from bactipipe.reproducibility import database_identity, source_identity
 from bactipipe.scripts.traits_organisms import (
-    VF_DATABASES, amrfinder_organism, display_organism_name, parse_amrfinder_organisms, virulence_databases,
+    VF_DATABASES, CUSTOM_VF_ORGS, has_curated_mannheimia, amrfinder_organism, display_organism_name, parse_amrfinder_organisms, virulence_databases,
 )
 
 # Reuse your existing BactiPipe utilities
@@ -23,7 +24,7 @@ from bactipipe.scripts import (
 VIRAMR_ENV = os.getenv("VIRAMR_ENV", "viramr")
 ABRICATE_ENV = os.getenv("ABRICATE_ENV", "genepid")
 
-SUPPORTED_VF_ORGS = set(VF_DATABASES)
+SUPPORTED_VF_ORGS = set(VF_DATABASES) | CUSTOM_VF_ORGS
 
 class CustomHelpFormatter(argparse.ArgumentDefaultsHelpFormatter):
     def __init__(self, *args, **kwargs):
@@ -52,8 +53,8 @@ def _list_amrfinder_organisms() -> list[str]:
 
 def _format_organism_list(orgs: list[str]) -> str:
     """One copyable organism per line; tool selection is an internal concern."""
-    names = {display_organism_name(o) for o in set(orgs) | SUPPORTED_VF_ORGS}
-    return "\n".join(sorted(names, key=str.casefold) + ["Other"])
+    from bactipipe.downstream_organisms import worksheet_names
+    return "\n".join([*worksheet_names(), "Other"])
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(
@@ -78,6 +79,7 @@ def parse_args(argv=None):
 
     opt.add_argument("--accession", help="Run accession identifier (e.g., P25XXXXX)", default="Unknown")
     opt.add_argument("--outdir", help="Output directory. Default: ./Detect_<run-name>/<accession>")
+    opt.add_argument('--mannheimia-db', help='Explicit checksummed Mannheimia database directory; default is the packaged release.')
 
     # Database root shared by CGE tools; expects subdirs like virulencefinder_db, resfinder_db, etc.
     opt.add_argument("--db-dir",
@@ -213,9 +215,13 @@ def _run_one(args_pack):
             db_root=cfg["db_root"],
             organism=cfg["organism"],
             extended_vf=cfg["extended_vf"], 
+            mannheimia_db=cfg.get('mannheimia_db'),
         )
 
     merged = traits_reconcile.merge_for_sample(isolate_id, amr_rows, vf_rows)
+    if has_curated_mannheimia(cfg['organism']) and not cfg['amr_only']:
+        from bactipipe.scripts.traits_typing import run_mannheimia_mlst
+        merged['typing'] = [run_mannheimia_mlst(isolate_id, fasta, out_root, cfg['db_root'], logfn)]
 
     # Per-sample TSVs are named by isolate_id to match raw outputs
     traits_report.write_sample_tsvs(isolate_id, merged, out_root)
@@ -225,15 +231,11 @@ def _run_one(args_pack):
 
 def main(argv=None):
     args = parse_args(argv)
+    subprocess.record('effective_options', workflow='detect', options=vars(args))
 
     # --- short-circuit: just list organisms and exit ---
     if args.organism_list:
-        try:
-            orgs = _list_amrfinder_organisms()
-        except (OSError, RuntimeError) as exc:
-            sys.stderr.write(f"ERROR: {exc}\n")
-            sys.exit(2)
-        print(_format_organism_list(orgs))
+        print(_format_organism_list([]))
         sys.exit(0)
 
     # --- validate required args only for real runs ---
@@ -243,6 +245,12 @@ def main(argv=None):
     if not args.sample_sheet: missing.append("--sample_sheet")
     if not args.organism:    missing.append("--organism")
     if not args.run_name:     missing.append("--run-name")
+    from bactipipe.downstream_organisms import canonical_name, detect_tool_name, is_unregistered_abbreviation
+    if is_unregistered_abbreviation(args.organism):
+        raise ValueError('Unregistered organism abbreviation; enter the full species name.')
+    args.organism = canonical_name(args.organism, 'detect')
+    if args.mannheimia_db and not has_curated_mannheimia(args.organism):
+        raise ValueError('--mannheimia-db requires the species Mannheimia haemolytica')
 
     if missing:
         sys.stderr.write("ERROR: missing required arguments: " + ", ".join(missing) + "\n")
@@ -275,10 +283,10 @@ def main(argv=None):
     if not vf_vfinder and not vf_vfdb:
         if virulence_databases(args.organism):
             vf_vfinder = True
-        else:
+        elif not has_curated_mannheimia(args.organism):
             vf_vfdb = True
     if vf_vfinder and not virulence_databases(args.organism):
-        vf_vfinder, vf_vfdb = False, True
+        vf_vfinder, vf_vfdb = False, not has_curated_mannheimia(args.organism) or vf_vfdb
 
     # Respect mode flags
     run_amr = not args.virulence_only
@@ -286,7 +294,7 @@ def main(argv=None):
 
     # Escherichia => run VirulenceFinder + VFDB + ecoli_vf
     use_ecoli_vf = False
-    if run_vf and args.organism.casefold() == "escherichia":
+    if run_vf and detect_tool_name(args.organism).casefold() == "escherichia":
         vf_vfinder = True
         vf_vfdb = True
         use_ecoli_vf = True
@@ -311,6 +319,8 @@ def main(argv=None):
         print(f"  ABRicate/CARD: {'ON' if use_card else 'OFF'}")
     print(f"Virulence detection: {'ON' if run_vf else 'OFF'}")
     if run_vf:
+        if has_curated_mannheimia(args.organism):
+            print("  Mannheimia curated database: ON")
         print(f"  VirulenceFinder: {'ON' if vf_vfinder else 'OFF'}")
         print(f"  ABRicate/VFDB: {'ON' if vf_vfdb else 'OFF'}")
         print(f"  ABRicate/ecoli_vf: {'ON' if use_ecoli_vf else 'OFF'}")
@@ -332,6 +342,14 @@ def main(argv=None):
         "min_identity": float(args.min_identity),
         "min_coverage": float(args.min_coverage),
     }
+    if run_vf and has_curated_mannheimia(args.organism):
+        from bactipipe.scripts.traits_mannheimia import load_database, POLICY
+        from bactipipe.scripts.core import env_cmd
+        _, manifest, _ = load_database(args.mannheimia_db)
+        versions["mannheimia_vf"] = {"database": manifest, "policy": POLICY}
+        versions.setdefault("databases", {})["mannheimia_vf"] = manifest["release"]
+        versions.setdefault("tools", {})["blastn"] = subprocess.check_output(
+            env_cmd("blastn") + ["-version"], text=True).splitlines()[0]
 
     with open(os.path.join(args.outdir, "versions.json"), "w") as f:
         json.dump(versions, f, indent=2)
@@ -339,6 +357,7 @@ def main(argv=None):
     cfg = dict(
         outdir=os.path.abspath(args.outdir),
         db_root=args.db_dir,
+        mannheimia_db=args.mannheimia_db,
         min_id=float(args.min_identity),
         min_cov=float(args.min_coverage),
         threads=int(args.threads),
@@ -425,6 +444,8 @@ def main(argv=None):
             "threads_per_sample": cfg["threads"],
             "amr": run_amr,
             "virulence": run_vf,
+            "mannheimia_vf": versions.get("mannheimia_vf"),
+            "mlst": has_curated_mannheimia(cfg['organism']) and run_vf,
             "amrfinder": cfg["amrfinder"],
             "amrfinder_organism": cfg["amrfinder_organism"],
             "abricate_ncbi": cfg["ncbi"],
@@ -443,6 +464,7 @@ def main(argv=None):
                 "amr_tsv": f"{isolate_id}.amr.tsv",
                 "virulence_tsv": f"{isolate_id}.vf.tsv",
                 "summary_tsv": f"{isolate_id}.summary.tsv",
+                **({'typing_tsv': f'{isolate_id}.typing.tsv'} if _merged.get('typing') else {}),
             }
             for isolate_id, sample_display, specimen, _merged in results
         ],

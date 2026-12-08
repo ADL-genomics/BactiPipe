@@ -26,7 +26,7 @@ def identification_state(expected, identified):
     hit = normalize_organism_name(identified)
     if hit.startswith("analysis failed"):
         return "analysis_failed"
-    if (not hit or hit in {"unknown", "n/a", "na", "none", "not identified", "unidentified", "no hit"}
+    if (not hit or hit in {"unknown", "n/a", "na", "none", "not identified", "unidentified", "no hit", "no identification"}
             or hit.startswith(("closest:", "ambiguous:", "no confident", "mixed bacterial", "possible mixed", "no hit", "secondary bacterial", "suspected culture"))):
         return "unresolved"
     resolution = catalog().resolve(expected)
@@ -70,7 +70,7 @@ def interpret(expected, identified, verdicts, *, analysis_failed=False, isolate_
     quality = quality_status(verdicts)
     if analysis_failed or isolate_qc_failure or identification == "analysis_failed" or quality == "Fail":
         overall = "Fail"
-    elif quality != "Pass" or identification == "unresolved" or isolate_qc_review:
+    elif quality != "Pass" or isolate_qc_review:
         overall = "Review"
     else:
         overall = "Pass"

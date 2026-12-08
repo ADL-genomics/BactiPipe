@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 
 import sys
-import subprocess
+from bactipipe import command_audit as subprocess
 import os
 
 from bactipipe.__version__ import __version__
@@ -155,10 +155,25 @@ def main():
     # normal workflow commands. Existing installations and web jobs keep working.
     run_command = [sys.executable, script_to_run] + forwarded
 
+    audit_root = subprocess.output_directory(cmd, forwarded)
+    audit_owned, returncode = False, None
+    if audit_root is not None:
+        try:
+            _, audit_owned = subprocess.start(audit_root, cmd, forwarded)
+        except OSError:
+            sys.stderr.write('WARNING: Could not initialize command journal.\n')
     try:
         subprocess.run(run_command, check=True)
+        returncode = 0
     except subprocess.CalledProcessError as e:
+        returncode = e.returncode
         sys.exit(e.returncode)
+    finally:
+        if audit_owned:
+            try:
+                subprocess.finish(audit_root, returncode, audit_owned)
+            except OSError:
+                sys.stderr.write('WARNING: Could not finalize command journal.\n')
 
 if __name__ == "__main__":
     main()

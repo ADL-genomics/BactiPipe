@@ -5,7 +5,7 @@ import csv
 import time
 import socket
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 import json
 import math
 from dataclasses import asdict
@@ -29,7 +29,7 @@ from bactipipe.illumina_parallel import (
     SampleJob, cpu_budget, available_memory_gb, plan_resources, prepare_batch, atomic_json,
 )
 from bactipipe.assembly_depth import assembly_depth
-from bactipipe.lambda_control import is_lambda_control, control_summary_row, assess_control, add_control_arguments
+from bactipipe.lambda_control import is_lambda_control, control_summary_row, assess_control, add_control_arguments, control_depth
 from bactipipe.scripts.qc_plan import illumina_minimum_coverage, write_execution_plan
 from bactipipe.species_workflow import (
     command_version,
@@ -154,6 +154,7 @@ optional_args.add_argument("-h", "--help",
 
 add_control_arguments(optional_args)
 args = parser.parse_args()
+subprocess.record('effective_options', workflow='qc-illumina', options=vars(args))
 if min(args.sample_jobs, args.sample_threads, args.threads if args.threads is not None else 1) < 1:
     parser.error('Thread and sample concurrency limits must be positive')
 if args.memory_gb is not None and (not math.isfinite(args.memory_gb) or args.memory_gb < 4):
@@ -548,7 +549,8 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
             genome_size = resolution.genome_size_bp
             taxID = resolution.taxid
         preparation = prepared_samples[sample]
-        if preparation['failure']:
+        if preparation['failure'] and not (is_lambda_control(organism)
+                and preparation['failure']['stage'] == 'assembly' and preparation.get('selected')):
             failure = preparation['failure']
             sample_failure_audit.record_failure(sample_failures, sample, failure['stage'], failure['reason'])
             # Preserve filtering invocation provenance/cleanup even if assembly failed.
@@ -586,6 +588,21 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
         simple_print(quality_message, qc_verdict)
         logger(log, quality_message, qc_verdict, mode="simple")
         cov_display = "N/A"
+
+        if is_lambda_control(organism):
+            coverage, cov_verdict = control_depth(total_bases, min_cov,
+                audit_path=os.path.join(qc_out, sample, "depth_metrics.json"))
+            cov_display = f"{coverage:.2f}X" if coverage is not None else "N/A"
+            control_evidence = assess_control(fastqs, os.path.join(qc_out, sample, "lambda_control"),
+                platform='Illumina', threads=min(4, int(cpus)),
+                min_identity=args.lambda_min_identity, min_coverage=args.lambda_min_coverage,
+                report=lambda message: logger(log, message))
+            writer.writerow(control_summary_row(sample, avqc, qc_verdict, organism, cov_display, min_cov, cov_verdict, control_evidence))
+            if control_evidence['status'] == 'Error':
+                sample_failure_audit.record_failure(sample_failures, sample, 'control_confirmation', control_evidence['reason'])
+            reported_samples.add(sample)
+            emit('identification', 'failed' if control_evidence['status'] == 'Error' else 'completed', sample=sample)
+            continue
         
         # Preparation already assembled samples that passed read QC. Assess the
         # retained assemblies here; identification can still adjust required depth.
@@ -611,17 +628,6 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
             depth_message = f'Sample {sample}: assembly-based yield depth: {cov_display}'
             time_print(depth_message)
             logger(log, depth_message, mode="simple")
-
-            if is_lambda_control(organism):
-                control_evidence = assess_control(genome, os.path.join(qc_out, sample, "lambda_control"),
-                    min_identity=args.lambda_min_identity, min_coverage=args.lambda_min_coverage,
-                    report=lambda message: logger(log, message))
-                writer.writerow(control_summary_row(sample, avqc, qc_verdict, organism, cov_display, min_cov, cov_verdict, control_evidence))
-                if control_evidence["status"] == "Error":
-                    sample_failure_audit.record_failure(sample_failures, sample, "control_confirmation", control_evidence["reason"])
-                reported_samples.add(sample)
-                emit('identification', 'failed' if control_evidence['status'] == 'Error' else 'completed', sample=sample)
-                continue
 
             if species_identification_enabled:
                 try:
@@ -798,7 +804,8 @@ for sample in expected_organisms:
 if invoked_fastp:
     tools['Fastp'] = ', '.join(sorted(set(invoked_fastp)))
 if any(is_lambda_control(organism) for organism in expected_organisms.values()):
-    tools["BLASTn"] = command_version(("blastn", "-version"))
+    tools["Minimap2"] = command_version(("minimap2", "--version"))
+    tools["Samtools"] = command_version(("samtools", "--version"))
     tools["Minimum Lambda identity"] = f"{args.lambda_min_identity:g}%"
     tools["Minimum Lambda genome coverage"] = f"{args.lambda_min_coverage:g}%"
 if species_identification_enabled:
@@ -817,6 +824,7 @@ if species_identification_enabled:
             ("conda", "run", "-n", args.species_gtdbtk_conda_env, "gtdbtk")
         )
 
+subprocess.record('reported_tools', tools=tools)
 tool_lines = ["\n"] # Blank line before tools section
 logger(log, database_log_record(args.species_database_root))
 for tool, version in tools.items():

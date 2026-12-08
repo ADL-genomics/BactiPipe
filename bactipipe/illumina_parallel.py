@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import math
 import os
-import subprocess
+from bactipipe import command_audit as subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
@@ -106,6 +106,9 @@ def prepare_sample(job):
         input_bytes = None
     emit('read_qc', sample=job.sample, metrics={'input_bytes': input_bytes,
         'threads': job.threads, 'memory_limit_gib': job.memory_gb})
+    subprocess.record('sample_resources', sample=job.sample, threads=job.threads,
+                      memory_limit_gib=job.memory_gb, assembler=job.assembler,
+                      reads=[subprocess.file_identity(path) for path in job.reads])
     try:
         atomic_json(state, dict(sample=job.sample, status='running', stage=stage))
         selected = select_reads(job.reads, job.qc_root, job.sample, job.minimum_quality, job.threads, log)
@@ -150,7 +153,7 @@ def _launch(job):
                                 errors='replace', bufsize=1)
         for line in proc.stdout:
             log.write(line)
-            if line.startswith(PREFIX):
+            if line.startswith((PREFIX, subprocess.PREFIX)):
                 try:
                     os.write(1, line.encode())
                 except OSError:

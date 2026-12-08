@@ -10,7 +10,7 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 import time
 
 from bactipipe.nanopore_quality import filtlong_min_mean_identity
@@ -167,6 +167,8 @@ def adaptive_flye(*, reads, output, audit_dir, cpus, min_quality=15, min_length=
             record = json.loads(record_path.read_text())
             if record["success"] and (not fasta.exists() or sha256(fasta) != record["assembly_sha256"]):
                 raise ValueError("Adaptive assembly checkpoint failed checksum verification")
+            subprocess.record('reuse', stage='assembly', evidence=str(record_path),
+                              contract=signature, attempt=record)
         else:
             report(f"Unknown-organism Flye: selecting up to {budget:,} bases (attempt {index + 1})")
             selected = work / "selected.fastq"

@@ -141,10 +141,10 @@ class ConfirmationTests(unittest.TestCase):
             'Required depth': '50X', 'CheckM completeness': '99', 'CheckM contamination': '0'}
         result = {'status': 'no_confident_identification'}
         updated = update_row(row, result)
-        self.assertEqual(updated['Identified organism'], 'No confident identification')
+        self.assertEqual(updated['Identified organism'], 'No Identification')
         self.assertEqual(updated['% Match'], 'N/A')
         self.assertEqual(updated['Coverage Depth'], '100X')
-        self.assertEqual(updated['Overall Quality'], 'Review')
+        self.assertEqual(updated['Overall Quality'], 'Pass')
         self.assertEqual(row['% Match'], '96.40')
         self.assertEqual(update_row(dict(row, **{'CheckM contamination': '79.51'}), result)['Overall Quality'], 'Fail')
 

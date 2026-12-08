@@ -30,10 +30,11 @@ from __future__ import annotations
 import csv
 import os
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 from pathlib import Path
 from typing import Dict, List, Tuple
-from bactipipe.scripts.traits_organisms import virulence_databases
+from bactipipe.scripts.traits_organisms import virulence_databases, has_curated_mannheimia
+from bactipipe.downstream_organisms import detect_tool_name
 
 # Optional centralized env launcher (recommended)
 try:
@@ -62,6 +63,7 @@ def run_vf_for_sample(
     db_root: str,
     organism: str = "",
     extended_vf: bool = False,
+    mannheimia_db: str = None,
 ) -> List[Dict]:
     """
     Run virulence detection for a single sample and return normalized rows.
@@ -77,7 +79,7 @@ def run_vf_for_sample(
     """
 
     # --- Determine which sources to run (Escherichia rule)
-    if organism.casefold() == "escherichia":
+    if detect_tool_name(organism).casefold() == "escherichia":
         enable_vfinder = True
         enable_vfdb = True
         enable_ecoli_vf = True
@@ -95,6 +97,12 @@ def run_vf_for_sample(
     logger_fn(f"[{sample}] Using virulence map: {map_path.name} ({len(vf_map)} entries)")
 
     rows: List[Dict] = []
+
+    if has_curated_mannheimia(organism):
+        from bactipipe.scripts.traits_mannheimia import run_mannheimia
+        rows.extend(run_mannheimia(sample=sample, fasta=fasta, out_root=out_root,
+                                  min_id=min_id, min_cov=min_cov, logger_fn=logger_fn,
+                                  database_root=mannheimia_db))
 
     # --- VirulenceFinder
     if enable_vfinder:
@@ -153,7 +161,7 @@ def _select_vf_map_path(organism: str, extended_vf: bool) -> Path:
         from importlib_resources import files as resource_files  # type: ignore
 
     data_pkg = resource_files("bactipipe.data")
-    if organism.casefold() == "escherichia":
+    if detect_tool_name(organism).casefold() == "escherichia":
         fname = "all_vf_category_map.tsv" if extended_vf else "dx_vf_category_map.tsv"
     else:
         fname = "all_vf_category_map.tsv"
@@ -203,7 +211,7 @@ def _run_virulencefinder(
     Returns the path to results_tab.tsv on success, else None.
     """
     import os
-    import subprocess
+    from bactipipe import command_audit as subprocess
 
     # Validate inputs
     if not os.path.isfile(fasta):

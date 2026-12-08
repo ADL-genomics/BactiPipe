@@ -7,7 +7,7 @@ import math
 import os
 import shutil
 import signal
-import subprocess
+from bactipipe import command_audit as subprocess
 import threading
 
 

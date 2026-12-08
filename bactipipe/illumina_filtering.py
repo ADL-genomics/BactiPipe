@@ -3,7 +3,7 @@ import hashlib
 import json
 import math
 from pathlib import Path
-import subprocess
+from bactipipe import command_audit as subprocess
 import shutil
 import tempfile
 
@@ -63,6 +63,7 @@ def select_reads(inputs, qc_root, sample, minimum_quality=28, threads=4, logfile
             if intact and all((qc_root / f'{sample}{suffix}').is_file() for suffix in
                               ('_metrics.txt', '_metrics.png', '_quality_distribution.png')):
                 if not old['filter_applied'] or old['fastp_version'] == fastp_version():
+                    subprocess.record('reuse', stage='read_qc', sample=sample, evidence=str(checkpoint), contract=contract)
                     return old
 
     (root / 'illumina_filter' / 'invocation.json').unlink(missing_ok=True)
@@ -71,6 +72,8 @@ def select_reads(inputs, qc_root, sample, minimum_quality=28, threads=4, logfile
     if len(inputs) == 2 and len({s['num_reads'] for s in quality.individual_stats}) != 1:
         raise ValueError('Illumina R1 and R2 contain different numbers of reads.')
     filtered = needs_filtering(raw['mean_quality'], minimum_quality)
+    subprocess.record('read_selection', sample=sample, contract=contract, raw_metrics=raw,
+                      filtering_required=filtered, reason='filter only below minimum quality + 1')
     paths = [str(p) for p in inputs]
     command, version = [], None
     if filtered:
@@ -141,6 +144,7 @@ def assemble_selected(sample, selection, assembly_dir, assembler, version, threa
     if final.is_file() and marker.is_file():
         old = json.loads(marker.read_text())
         if old.get('inputs') == key and old.get('assembly_sha256') == hashlib.sha256(final.read_bytes()).hexdigest():
+            subprocess.record('reuse', stage='assembly', sample=sample, evidence=str(marker), contract=old)
             return str(final)
     root.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=f'.illumina-{sample}-', dir=root) as tmp:

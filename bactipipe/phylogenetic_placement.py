@@ -8,7 +8,7 @@ import gzip
 import json
 import os
 import re
-import subprocess
+from bactipipe import command_audit as subprocess
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Sequence

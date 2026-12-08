@@ -6,7 +6,7 @@ import psutil
 import shutil
 import socket
 import argparse
-import subprocess
+from bactipipe import command_audit as subprocess
 from datetime import datetime
 from pathlib import Path
 from bactipipe.scripts import nano_qc
@@ -16,8 +16,9 @@ from bactipipe.scripts import sample_failures as sample_failure_audit
 from bactipipe.scripts.sample_update import run_qc_sample_update
 from bactipipe.scripts.utils import compress_qc_fastqs, logger, pipeheader, excel_reader, time_print, simple_print
 from bactipipe.genome_sizes import GenomeSizeCatalog
+from bactipipe import qc_cap
 from bactipipe.assembly_depth import assembly_depth
-from bactipipe.lambda_control import is_lambda_control, control_summary_row, assess_control, add_control_arguments
+from bactipipe.lambda_control import is_lambda_control, control_summary_row, assess_control, add_control_arguments, control_depth
 from bactipipe.adaptive_assembly import adaptive_flye
 from bactipipe.illumina_parallel import cpu_budget, available_memory_gb, atomic_json
 from bactipipe.nanopore_parallel import plan_flye_resources, run_assembly_jobs
@@ -152,8 +153,10 @@ optional_args.add_argument("-h", "--help",
                            action="help",
                            help="Show this help message and exit.")
 
+optional_args.add_argument('--previous-qc-cap-history', help='Prior mapping-bound QC cap history JSON (defaults to the output run directory).')
 add_control_arguments(optional_args)
 args = parser.parse_args()
+subprocess.record('effective_options', workflow='qc-nanopore', options=vars(args))
 
 species_identification_enabled = bool(args.species_database_root)
 if args.species_gtdb_metadata and not species_identification_enabled:
@@ -184,6 +187,7 @@ def _process_sample(job):
             cpus=str(job.cpus),
             s3=job.use_s3,
             bucket=job.bucket,
+            qc_cap=job.qc_cap,
             logfile=os.path.join(output_dir, f"{sample}_qc_nano.log")
         )
         metrics_path = os.path.join(output_dir, "quality_metrics.txt")
@@ -305,11 +309,15 @@ def identify_sample_with_ani(sample, expected_organism, genome, reads, threads):
     )
     return legacy_summary_fields(result)
 
+cap_history_path = args.previous_qc_cap_history or os.path.join(outDir, qc_cap.HISTORY)
+previous_cap_history = qc_cap.read_history(cap_history_path)
+
 if args.update_existing:
     try:
         run_qc_sample_update(
             script_path=__file__,
-            argv=sys.argv[1:],
+            argv=sys.argv[1:] + (['--previous-qc-cap-history', os.path.abspath(cap_history_path)]
+                                if not args.previous_qc_cap_history else []),
             outdir_parent=os.path.dirname(os.path.abspath(outDir)),
             run_name=run_name,
             sample_names=args.only_sample,
@@ -481,8 +489,8 @@ if args.only_sample:
         sys.exit(1)
     sample_info = selected_lines
 
-# Resolve the controlled organism and its size exactly once per sample.  The
-# same immutable resolution is used by QC, assembly, and final reporting.
+# Resolve catalogue estimates once per sample. QC-cap decisions may use a
+# previous assembly; assembly planning retains these catalogue resolutions.
 genome_size_catalog = GenomeSizeCatalog.from_package()
 
 # Validate the sample sheet
@@ -492,6 +500,7 @@ bad_barcodes = []
 sample_resolutions = {}
 sample_failures = {}
 expected_organisms = {}
+cap_identities = {}
 source_entries = set(os.listdir(source))
 
 
@@ -503,6 +512,7 @@ for line in sample_info:
     if sample.strip().casefold() in {"sample", "sample_id"}:
         continue
     expected_organisms[sample] = organism
+    cap_identities[sample] = qc_cap.mapping_identity(run_name, source, barcode, organism)
     resolution = genome_size_catalog.resolve(organism)
     sample_resolutions[sample] = resolution
     if resolution.status in {"unsupported", "missing"}:
@@ -586,6 +596,13 @@ pool_size = bounded_worker_count(
     memory_worker_limit=allowed_samps,
 )
 
+cap_decisions = {
+    sample: qc_cap.resolve(previous_cap_history, sample, cap_identities[sample], resolution.genome_size_bp,
+                           control=is_lambda_control(expected_organisms[sample]),
+                           minimum_completeness=args.min_completeness,
+                           maximum_contamination=args.max_contamination)
+    for sample, resolution in sample_resolutions.items()
+}
 write_execution_plan(
     os.path.join(outDir, "sample_execution_plan.tsv"),
     [
@@ -598,6 +615,7 @@ write_execution_plan(
     min_coverage=mincov,
     desired_coverage=300,
     catalog_checksum=genome_size_catalog.checksum,
+    qc_caps=cap_decisions,
 )
 
 qc_jobs = []
@@ -605,6 +623,7 @@ for line in sample_lines:
     sample, organism, barcode = line.split("\t")
     normalized_barcode = barcode.replace("NB", "barcode")
     resolution = sample_resolutions[sample]
+    cap = cap_decisions[sample]
     qc_jobs.append(
         NanoporeQCJob(
             sample=sample,
@@ -622,6 +641,7 @@ for line in sample_lines:
             cpus=cpus_per_sample,
             use_s3=args.use_s3,
             bucket=args.bucket if args.use_s3 else None,
+            qc_cap=cap,
         )
     )
 
@@ -848,19 +868,34 @@ if failed_assembly:
     time_print(failed_assembly_msg, "Fail")
     logger(log, failed_assembly_msg, "Fail")
     for sample in failed_assembly:
+        if is_lambda_control(expected_organisms.get(sample)):
+            # Its assembly is optional supporting evidence, not control QC.
+            continue
         failure_path = os.path.join(outDir, "qc_out", sample, "assembly_failure.txt")
         assembly_reason = "Genome assembly did not produce a usable FASTA file."
         if os.path.isfile(failure_path):
             with open(failure_path) as handle:
                 assembly_reason = handle.read().strip() or assembly_reason
+        failure_stage = "assembly"
+        # Do not mask tool/runtime errors or reject usable low-depth assemblies.
+        if assembly_reason in {"Genome assembly did not produce a usable FASTA file.",
+                               "Assembly did not produce a usable FASTA."}:
+            from bactipipe.scripts.qc_plan import insufficient_assembly_input
+            metrics_path = Path(outDir) / "qc_out" / sample / "quality_metrics.txt"
+            if metrics_path.is_file():
+                input_reason = insufficient_assembly_input(
+                    metrics_path.read_text(), sample_resolutions[sample].genome_size_bp, mincov)
+                if input_reason:
+                    failure_stage, assembly_reason = "qc", input_reason
         sample_failure_audit.record_failure(
             sample_failures,
             sample,
-            "assembly",
+            failure_stage,
             assembly_reason,
         )
 
-if len(failed_assembly) == passed_number:
+if len(failed_assembly) == passed_number and not any(
+        is_lambda_control(expected_organisms.get(sample)) for sample, _ in fastq_files):
     time_print("No samples were assembled. Exiting pipeline.", "Fail")
     logger(log, "No samples were assembled. Exiting pipeline.")
     sys.exit(1)
@@ -914,7 +949,7 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
             genome_size = resolution.genome_size_bp
 
         genome = os.path.join(outDir, "assemblies", "genomes", f"{sample}.fasta")
-        if not os.path.exists(genome) or os.path.getsize(genome) == 0:
+        if not is_lambda_control(organism) and (not os.path.exists(genome) or os.path.getsize(genome) == 0):
             time_print(f"WARNING: Sample {sample} does not have a valid genome file. Skipping.", "Fail")
             logger(log, f"WARNING: Sample {sample} does not have a valid genome file. Skipping.")
             sample_failure_audit.record_failure(
@@ -973,14 +1008,14 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
         else:
             qc_verdict = "Pass"
 
-        coverage, cov_verdict = assembly_depth(
-            total_bases, genome, mincov,
-            audit_path=os.path.join(qc_out, sample, "depth_metrics.json"),
-        )
-        cov_display = f"{coverage:.2f}X" if coverage is not None else "N/A"
-
         if is_lambda_control(organism):
-            control_evidence = assess_control(genome, os.path.join(qc_out, sample, "lambda_control"),
+            coverage, cov_verdict = control_depth(total_bases, mincov,
+                audit_path=os.path.join(qc_out, sample, "depth_metrics.json"))
+            cov_display = f"{coverage:.2f}X" if coverage is not None else "N/A"
+            control_reads = [p for p in (os.path.join(qc_out, sample, f'{sample}.fastq'),
+                                       os.path.join(qc_out, sample, f'{sample}.fastq.gz')) if os.path.isfile(p)][:1]
+            control_evidence = assess_control(control_reads, os.path.join(qc_out, sample, "lambda_control"),
+                platform='Nanopore', threads=min(4, int(cpus)),
                 min_identity=args.lambda_min_identity, min_coverage=args.lambda_min_coverage,
                 report=lambda message: logger(log, message))
             writer.writerow(control_summary_row(sample, avqc, qc_verdict, organism, cov_display, mincov, cov_verdict, control_evidence))
@@ -989,6 +1024,12 @@ with(open(temp_qc_summary , 'w')) as qc_sum:
             reported_samples.add(sample)
             emit('identification', 'failed' if control_evidence['status'] == 'Error' else 'completed', sample=sample)
             continue
+
+        coverage, cov_verdict = assembly_depth(
+            total_bases, genome, mincov,
+            audit_path=os.path.join(qc_out, sample, "depth_metrics.json"),
+        )
+        cov_display = f"{coverage:.2f}X" if coverage is not None else "N/A"
 
         if species_identification_enabled:
             try:
@@ -1135,7 +1176,8 @@ if not species_identification_enabled:
 tool_entries.append(("CheckM", checkm_ver))
 tools = OrderedDict(tool_entries)
 if any(is_lambda_control(organism) for organism in expected_organisms.values()):
-    tools["BLASTn"] = command_version(("blastn", "-version"))
+    tools["Minimap2"] = command_version(("minimap2", "--version"))
+    tools["Samtools"] = command_version(("samtools", "--version"))
     tools["Minimum Lambda identity"] = f"{args.lambda_min_identity:g}%"
     tools["Minimum Lambda genome coverage"] = f"{args.lambda_min_coverage:g}%"
 if species_identification_enabled:
@@ -1154,6 +1196,7 @@ if species_identification_enabled:
             ("conda", "run", "-n", args.species_gtdbtk_conda_env, "gtdbtk")
         )
 
+subprocess.record('reported_tools', tools=tools)
 tool_lines = ["\n"] # Blank line before tools section
 logger(log, database_log_record(args.species_database_root))
 for tool, version in tools.items():
@@ -1182,6 +1225,9 @@ process_data.make_summary(
     max_contamination=args.max_contamination,
     defer_pdf=args.defer_qc_pdf,
 )
+
+qc_cap.publish(os.path.join(outDir, qc_cap.HISTORY), previous_cap_history,
+               cap_identities, checkm_out, sample_failures, outDir, log_time)
 
 # Delete fastq samples from the QC step
 if args.clean:

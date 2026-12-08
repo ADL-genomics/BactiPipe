@@ -14,7 +14,7 @@ import hashlib
 import json
 import math
 import os
-import subprocess
+from bactipipe import command_audit as subprocess
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Iterable, Mapping, Sequence

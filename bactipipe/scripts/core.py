@@ -9,7 +9,7 @@ import tempfile
 import urllib.parse
 import urllib.request
 from shutil import which
-import subprocess
+from bactipipe import command_audit as subprocess
 import datetime as dt
 
 def env_cmd(tool: str) -> list:
@@ -38,6 +38,9 @@ def env_cmd(tool: str) -> list:
 
     if t.startswith("abricate"):
         return ["conda", "run", "-n", abricate_env, "abricate"]
+
+    if t == "blastn":
+        return ["conda", "run", "-n", abricate_env, "blastn"]
 
     return [tool]
 
@@ -802,5 +805,3 @@ def check_updates():
             print(f"{label:18} check not implemented")
 
     print("\nDone.\n")
-
-

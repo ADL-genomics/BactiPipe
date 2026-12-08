@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from bactipipe.scripts.caps import CAPS
+from bactipipe.downstream_organisms import relate_token, display_name
 
 
 def name_key(value):
@@ -19,6 +20,15 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
+def same_mlst_selection(left, right):
+    """A display alias alone does not invalidate a verified resumable MLST call."""
+    if not isinstance(left, dict) or not isinstance(right, dict):
+        return left == right
+    def identity(selection):
+        return {**selection, 'organism': display_name(selection.get('organism', ''), 'relate')}
+    return identity(left) == identity(right)
+
+
 def resolve_mlst(organism, database):
     """Never infer genus membership, trim subspecies, or choose a nearby species.
 
@@ -26,7 +36,7 @@ def resolve_mlst(organism, database):
     New species mappings are emitted by the installer from provider metadata.
     """
     database = Path(database)
-    configured = CAPS.get(str(organism).strip().lower())
+    configured = CAPS.get(relate_token(organism))
     if configured is not None:
         return dict(status='configured', scheme=configured.get('mlst_scheme'),
                     organism=organism, selection='BactiPipe configured workflow')
@@ -36,7 +46,7 @@ def resolve_mlst(organism, database):
     catalog = json.loads(path.read_text())
     if catalog.get('schema_version') != 1:
         raise ValueError('Unsupported MLST catalogue schema')
-    matches = [r for r in catalog['species'] if name_key(r['species']) == name_key(organism)]
+    matches = [r for r in catalog['species'] if name_key(r['species']) == name_key(display_name(organism, 'relate'))]
     if len(matches) > 1:
         raise ValueError('Duplicate normalized species in MLST catalogue')
     if not matches:
@@ -47,7 +57,7 @@ def resolve_mlst(organism, database):
                     catalog_sha256=file_sha256(path), selection=row.get('selection'))
     if not selected:
         return dict(evidence, status='ambiguous', scheme=None)
-    entry = next((r for r in catalog['schemes'] if r['scheme'] == selected), None)
+    entry = next((r for r in catalog['schemes'] if r.get('scheme') == selected), None)
     if not entry or entry.get('status') != 'installed':
         return dict(evidence, status='scheme_unavailable', scheme=None, requested_scheme=selected)
     if not entry.get('files'):

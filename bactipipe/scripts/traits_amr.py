@@ -1,6 +1,7 @@
 # bactipipe/scripts/traits_amr.py
 from __future__ import annotations
-import os, re, csv, subprocess
+import os, re, csv
+from bactipipe import command_audit as subprocess
 from typing import List, Dict, Optional
 
 # --- env helpers --------------------------------------------------------------

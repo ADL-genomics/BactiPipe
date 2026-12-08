@@ -15,7 +15,7 @@ def test_missing_and_unrecognized_inputs_use_unknown_without_size():
 def test_review_does_not_mask_real_qc_failure():
     for expected, hit in [('Unknown', 'Closest: Escherichia coli'), ('Campylobacter', 'Escherichia coli'),
                           ('Salmonella enterica', 'Escherichia coli')]:
-        assert interpret(expected, hit, ['Pass']*4)['overall'] == ('Review' if hit.startswith('Closest:') else 'Pass')
+        assert interpret(expected, hit, ['Pass']*4)['overall'] == 'Pass'
         assert interpret(expected, hit, ['Pass','Fail','Pass','Pass'])['overall'] == 'Fail'
 
 
@@ -33,9 +33,10 @@ def test_intentional_unknown_and_matched_pass():
     assert interpret('Escherichia coli', 'Escherichia coli', ['Pass']*4)['overall'] == 'Pass'
 
 
-def test_unavailable_qc_and_unresolved_identity_are_review():
+def test_unresolved_identity_does_not_fail_or_review_measured_passing_qc():
     r = interpret('Unknown', 'No confident identification', ['Pass']*4)
-    assert r['overall'] == 'Review' and r['quality'] == 'Pass'
+    assert r['overall'] == 'Pass' and r['quality'] == 'Pass'
+    assert interpret('Unknown', 'No Identification', ['Pass']*4)['identification'] == 'unresolved'
     r = interpret('Unknown', 'Escherichia coli', ['Pass','N/A','Pass','Pass'])
     assert r['overall'] == 'Review' and r['quality'] == 'Not assessed'
     assert interpret('Unknown', 'Analysis failed', ['Pass']*4)['overall'] == 'Fail'

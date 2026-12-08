@@ -6,7 +6,7 @@ import csv
 import json
 import os
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 import sys
 import tempfile
 import uuid
@@ -72,6 +72,9 @@ def run_qc_sample_update(
         _merge_qc_summary(target, fresh, merged, run_name, selected)
         _merge_temporary_summary(target, fresh, merged, selected)
         _merge_failure_audit(target, fresh, merged, selected)
+        from bactipipe.qc_cap import HISTORY
+        if (fresh / HISTORY).is_file():
+            shutil.copy2(fresh / HISTORY, merged / HISTORY)
         if species_database_root:
             from bactipipe.batch_species import (
                 checkm_contamination_from_summary,
@@ -136,6 +139,15 @@ def run_qc_sample_update(
         if "--defer-qc-pdf" in argv:
             (merged / f"{run_name}_qc_summary.pdf").unlink(missing_ok=True)
         _record_update(merged, fresh, run_name, selected)
+        # Commands after copytree (batch reconciliation/reporting) append to the
+        # original journal. Carry its final bytes across the atomic replacement.
+        journal = os.environ.get(subprocess.ENV)
+        if journal:
+            source = Path(journal)
+            if source.is_file() and source.is_relative_to(target):
+                destination = merged / source.relative_to(target)
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(source, destination)
         _publish_directory(merged, target)
     finally:
         shutil.rmtree(stage_parent, ignore_errors=True)

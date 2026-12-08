@@ -32,7 +32,7 @@ setup(
     },
     include_package_data=True,
     package_data={
-        "bactipipe": ["data/lambda.fasta", "data/pathogenic_bacteria.txt", "data/*.tsv"],
+        "bactipipe": ["data/lambda.fasta", "data/pathogenic_bacteria.txt", "data/*.tsv", "data/mannheimia_vf/*"],
     },
     python_requires=">=3.10",
     url="https://github.com/mauricebyuka/bactiPipe",  # optional

@@ -29,19 +29,19 @@ class DetectAuditTests(unittest.TestCase):
         self.assertEqual(parse_amrfinder_organisms("", "Available --organism options: Salmonella,\n Escherichia\namrfinder took 0 seconds to complete"), ["Escherichia", "Salmonella"])
         self.assertEqual(parse_amrfinder_organisms("Salmonella\nEscherichia\n"), ["Escherichia", "Salmonella"])
 
-    def test_failed_query_exits_nonzero_not_fake_list(self):
+    def test_catalogue_list_does_not_require_tool_probe(self):
         failed = subprocess.CompletedProcess([], 1, "", "missing database")
-        with patch.object(run_traits, "_conda_run", return_value=failed), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as exc:
+        with patch.object(run_traits, "_conda_run", return_value=failed) as probe, contextlib.redirect_stdout(io.StringIO()), self.assertRaises(SystemExit) as exc:
             run_traits.main(["--organism-list"])
-        self.assertEqual(exc.exception.code, 2)
+        self.assertEqual(exc.exception.code, 0)
+        probe.assert_not_called()
 
     def test_list_is_plain_readable_names_without_tools(self):
         text = run_traits._format_organism_list(["Salmonella", "Salmonella_enterica", "Enterococcus_faecium"])
-        self.assertIn('Enterococcus', text.splitlines())
-        self.assertIn('Enterococcus faecium', text.splitlines())
-        self.assertEqual(text.splitlines().count('Salmonella'), 1)
+        self.assertIn('E_faecium', text.splitlines())
+        self.assertEqual(text.splitlines().count('S_enterica'), 1)
         self.assertIn('Other', text.splitlines())
-        for token in ('\t', '_', 'AMRFinder', 'ABRicate', 'VirulenceFinder', 'ncbi', 'vfdb'):
+        for token in ('\t', 'AMRFinder', 'ABRicate', 'VirulenceFinder', 'ncbi', 'vfdb'):
             self.assertNotIn(token, text)
 
     def test_simple_names_roundtrip_to_tool_tokens(self):

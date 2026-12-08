@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "release": "1.1.0",
+  "release_status": "stable",
+  "release_date": "2026-12-05",
+  "previous_release": "1.0.0",
+  "previous_manifest_sha256": "741d00852eae53f36a811832a68d509f32b9a3917b55ce82afcbf2443fc9a1b2",
+  "clinical_validation": "NOT_VALIDATED",
+  "reference_count": 116,
+  "gene_count": 57,
+  "full_capsule_profiles": [
+    "A1"
+  ],
+  "base_manifest_sha256": "7cd9152031c8a52ecbfe38a1c85602de4f300eaec0b82b33fde6f25b82f133b9",
+  "harvest_manifest_sha256": "550d4016cb4998cb5e22648b18184ee7262b93cb317767f8e08bed59c2411f74",
+  "builder_sha256": "b35860bbb165f553e8d64f717c0faff531924f229294c50fef205a56a1cdb223",
+  "expansion": {
+    "baseline_reference_count": 50,
+    "harvest_sequences": 66,
+    "already_present": 9,
+    "added_references": 57,
+    "total_reference_count": 107,
+    "canonical_gene_reference_counts": {
+      "lktA": 21,
+      "lktB": 12,
+      "lktC": 7,
+      "lktD": 1
+    },
+    "assignment_counts": {
+      "explicit_gene_or_product_symbol": 30,
+      "unassigned_or_conflicting_gene_symbol": 26,
+      "truncated_annotation": 1,
+      "identical_to_existing_reference": 9
+    }
+  },
+  "files": {
+    "references.fasta": "45ec0b1cb9b3e3442b1c6c5f7e03e77d2e536f3403728899df41bbcedfc8328a",
+    "references.json": "812d5acfe1a9852e80e6848db9bc42bb686b7286a93856df470aa600c72ad9ab",
+    "gene_map.tsv": "5ed9b3b74ebaeef04aaf1ca9fef2b76484732e76dfd70ca24f621425ae5b3816",
+    "locus_profiles.json": "c7462ab0627fc99dd9ed6dd3e51af64736b4308a1d51fc17255ba7296eba36b3",
+    "expansion_mapping.json": "d118e8045a5ad1fe452f8e149c9de49ec177577ec117d47622d48bf3364001a7",
+    "genotype_policy.json": "3ab8186d50337307121ee5bafa051a5c9ca3d592b1502f38b477fb5c3f275646",
+    "validation.json": "d2110ff9efaf48b43387d4a25adb278ca331bb39beb0a908b5e40afe1af80c34"
+  },
+  "prototype_manifest_sha256": "d45c4aadd87c7b036c2426d0cab2f3ca0390e568ea7ac8b576680e682e644fba",
+  "added_targets": [
+    "adhesin_G",
+    "genotype1_B1_marker",
+    "genotype2_G_marker",
+    "iga1"
+  ],
+  "new_reference_counts": {
+    "adhesin_G": 5,
+    "iga1": 2,
+    "genotype1_B1_marker": 1,
+    "genotype2_G_marker": 1
+  },
+  "validation_status": "REFERENCE_AND_REGRESSION_CHECKS_PASSED",
+  "source_plan_sha256": "7b6cd062671fd6cfb3f58929ff2d4819e7b45066774adea8de358b2cf10f1b8e",
+  "previous_draft": "1.1.0-draft.1",
+  "previous_draft_manifest_sha256": "a6bd52f35d20b6dde058e5711da16edcc73b99aa2201d64352e4939aeaf62624",
+  "validated_draft_manifest_sha256": "07e2eec93f0c0691dbc71da9a641e71a3f95947ba85b955c87b5779c47e7dba8",
+  "validation_summary_sha256": "3624ee621116e12549c2499fb49132dc1a7bfb63be92b082397e88db7d24eeec"
+}

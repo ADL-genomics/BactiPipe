@@ -1,0 +1,13 @@
+{
+  "marker_min_identity": 95,
+  "marker_min_coverage": 95,
+  "primer_max_mismatches": 1,
+  "primer_exact_3prime_bases": 5,
+  "maximum_product_nt": 5000,
+  "requires_full_length_adhesin_G": false,
+  "method": "Marker BLAST alignment plus paired-primer verification",
+  "source_doi": "10.1371/journal.pone.0325338",
+  "iga1_partial_min_coverage": 40,
+  "iga1_min_full_reference_nt": 4287,
+  "no_snp_analysis": true
+}

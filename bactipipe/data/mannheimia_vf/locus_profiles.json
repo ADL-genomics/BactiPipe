@@ -1,0 +1,35 @@
+{
+  "A1": {
+    "genes": [
+      "wzt",
+      "wzm",
+      "wzf",
+      "wza",
+      "capsule_A1_D650_680",
+      "capsule_A1_D650_690",
+      "capsule_A1_D650_700",
+      "capsule_A1_marker",
+      "nmaB",
+      "nmaA",
+      "wbrA",
+      "wbrB"
+    ],
+    "strands": [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      1,
+      1
+    ],
+    "max_span": 25000,
+    "source": "CP004752.1",
+    "status": "preliminary_reference_architecture"
+  }
+}

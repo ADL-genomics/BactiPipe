@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import shutil
 import signal
-import subprocess
+from bactipipe import command_audit as subprocess
 import tempfile
 
 from .phylogenetic_placement import _marker_evidence, render_bac120_placement
@@ -161,6 +161,8 @@ def place_iteratively(*, assembly, cache_root, reference_root, metadata,
     identity["parameters"].update(threads=max(1, min(int(threads), 16)),
                                    pplacer_threads=max(1, min(int(pplacer_threads), 4)))
     source_sha = sha256(assembly)
+    subprocess.record('placement_inputs', assembly_sha256=source_sha,
+                      reference_root=str(reference_root), identity=identity)
     assembly_key = key([identity, source_sha])
     target = cache / "assemblies" / assembly_key
     with (cache / ".lock").open("a") as lock:
@@ -173,6 +175,7 @@ def place_iteratively(*, assembly, cache_root, reference_root, metadata,
                 shutil.rmtree(orphan)
         receipt = valid_receipt(target)
         if receipt:
+            subprocess.record('reuse', stage='phylogenetic_placement', evidence=str(target), contract=receipt)
             return {**receipt, "directory": str(target), "reuse": "assembly"}
         with tempfile.TemporaryDirectory(prefix="work-", dir=cache) as temporary:
             work = Path(temporary)
@@ -198,6 +201,8 @@ def place_iteratively(*, assembly, cache_root, reference_root, metadata,
             compact = work / "compact"
             compact.mkdir()
             if marker_receipt:
+                subprocess.record('reuse', stage='phylogenetic_placement', scope='markers_only',
+                                  evidence=str(marker_cache), contract=marker_receipt)
                 for name in FILES:
                     shutil.copy2(marker_cache / name, compact / name)
                 payload = json.loads((marker_cache / "phylogenetic_placement.json").read_text())

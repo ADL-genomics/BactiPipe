@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-import subprocess
+from bactipipe import command_audit as subprocess
 import time
 import zipfile
 from datetime import datetime, timezone

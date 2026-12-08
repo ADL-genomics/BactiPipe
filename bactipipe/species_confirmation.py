@@ -13,7 +13,7 @@ import math
 import os
 from pathlib import Path
 import re
-import subprocess
+from bactipipe import command_audit as subprocess
 
 from .iterative_phylogeny import atomic_json, execute, key, sha256, place_iteratively
 from .species_identification import AniHit, IdentificationPolicy, decide_identification
@@ -126,6 +126,8 @@ def screen_assembly(*, assembly, cache_root, reference_root, metadata, evidence=
         'release': (reference / 'metadata/metadata.txt').read_text(),
         'assembly_sha256': sha256(assembly), 'evidence': evidence or {},
         'sample': sample, 'expected': expected}
+    subprocess.record('confirmation_inputs', sample=sample, identity=identity,
+                      reference_root=str(reference), threads=max(1, min(16, int(threads))))
     cache = Path(cache_root).resolve() / 'ani'
     cache.mkdir(parents=True, exist_ok=True)
     directory = cache / key(identity)
@@ -139,6 +141,7 @@ def screen_assembly(*, assembly, cache_root, reference_root, metadata, evidence=
                 name in {'ani.tsv', 'confirmation.json'} and sha256(directory / name) == digest
                 for name, digest in receipt.get('checksums', {}).items()
             ) and set(receipt.get('checksums', {})) == {'ani.tsv', 'confirmation.json'}:
+                subprocess.record('reuse', stage='identification', evidence=str(receipt_path), contract=receipt)
                 return {**receipt, 'directory': str(directory), 'reuse': 'assembly'}
         directory.mkdir(parents=True, exist_ok=True)
         output = directory / 'ani.tsv'

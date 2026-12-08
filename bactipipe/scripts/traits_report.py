@@ -17,6 +17,7 @@ from reportlab.lib.pagesizes import letter, landscape
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
 from reportlab.lib.units import inch
+from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Table, TableStyle, Spacer, KeepTogether
 from reportlab.platypus.tables import Table as _RLTable, TableStyle as _RLTableStyle
 
@@ -27,6 +28,7 @@ from xml.sax.saxutils import escape as _xml_escape
 
 # BactiPipe utilities
 from bactipipe.scripts.utils import make_report_header_block
+from bactipipe.scripts.traits_presentation import summary_vf_rows, report_panel_rows, PDF_STATUS_MARKS
 
 
 # =============================================================================
@@ -80,11 +82,22 @@ def write_sample_tsvs(sample: str, merged: Dict[str, List[Dict[str, str]]], out_
         "sample","gene","base_gene","category","note","identity","coverage","length",
         "contig","start","end","strand","source","database","accession","tool"
     ]
+    if any(r.get("status") for r in merged.get("vf", [])):
+        vf_schema += ["status", "reference_id", "reference_length", "matched_length", "length_ratio"]
+    if any(r.get('assessment_kind') for r in merged.get('vf', [])):
+        vf_schema += ['assessment_kind', 'alignment_status']
 
     _write(os.path.join(out_root, f"{sample}.amr.tsv"), merged.get("amr", []), amr_schema)
     _write(os.path.join(out_root, f"{sample}.vf.tsv"),  merged.get("vf",  []), vf_schema)
+    if 'typing' in merged:
+        _write(os.path.join(out_root, f'{sample}.typing.tsv'), merged['typing'],
+               ['sample', 'gene', 'category', 'result', 'status', 'note', 'source', 'database', 'tool'])
 
     summary_schema = ["sample","kind","name","phenotype_or_category","identity","coverage","source"]
+    if any(r.get("status") for r in merged.get("vf", [])):
+        summary_schema.append("status")
+    if 'typing' in merged:
+        summary_schema.append('result')
     summary_rows: List[Dict[str, str]] = []
     for r in merged.get("amr", []) or []:
         summary_rows.append({
@@ -100,12 +113,17 @@ def write_sample_tsvs(sample: str, merged: Dict[str, List[Dict[str, str]]], out_
         summary_rows.append({
             "sample": r.get("sample",""),
             "kind": "Virulence",
+            "status": r.get("status", ""),
             "name": r.get("gene",""),
             "phenotype_or_category": r.get("category",""),
             "identity": r.get("identity",""),
             "coverage": r.get("coverage",""),
             "source": r.get("source",""),
         })
+    for row in merged.get('typing', []):
+        summary_rows.append(dict(sample=sample, kind='Typing', name=row['gene'],
+                                 phenotype_or_category=row['category'], result=row['result'],
+                                 source=row['source'], status=row.get('status', '')))
     _write(os.path.join(out_root, f"{sample}.summary.tsv"), summary_rows, summary_schema)
 
 
@@ -113,10 +131,19 @@ def write_run_summary(all_merged: Dict[str, Dict[str, List[Dict[str, str]]]], ou
     os.makedirs(out_root, exist_ok=True)
     path = os.path.join(out_root, "run.summary.tsv")
     schema = ["sample","kind","name","phenotype_or_category","identity","coverage","source"]
+    has_status = any(r.get("status") for merged in all_merged.values() for r in merged.get("vf", []))
+    if has_status:
+        schema.append("status")
+    if any('typing' in merged for merged in all_merged.values()):
+        schema.append('result')
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=schema, delimiter="\t")
         w.writeheader()
         for sample, merged in all_merged.items():
+            for row in merged.get('typing', []):
+                w.writerow(dict(sample=sample, kind='Typing', name=row['gene'],
+                                phenotype_or_category=row['category'], result=row['result'],
+                                source=row['source'], **({'status':row.get('status','')} if has_status else {})))
             for r in merged.get("amr", []) or []:
                 w.writerow({
                     "sample": sample,
@@ -131,6 +158,7 @@ def write_run_summary(all_merged: Dict[str, Dict[str, List[Dict[str, str]]]], ou
                 w.writerow({
                     "sample": sample,
                     "kind": "Virulence",
+                    **({"status": r.get("status", "")} if has_status else {}),
                     "name": r.get("gene",""),
                     "phenotype_or_category": r.get("category",""),
                     "identity": r.get("identity",""),
@@ -463,10 +491,10 @@ def _vf_rows_from_merged(all_merged: dict, sample_names: list[str]):
     """
     keys = []
     seen = set()
-    present = defaultdict(set)  # (cat,gene,note) -> set(sample_name)
+    present = defaultdict(dict)  # (cat,gene,note) -> sample/status
 
     for sname, merged in all_merged.items():
-        for r in (merged.get("vf") or []):
+        for r in report_panel_rows(merged):
             cat = (r.get("category") or "").strip()
             gene = (r.get("gene") or "").strip()
             note = (r.get("note") or "").strip()
@@ -476,12 +504,12 @@ def _vf_rows_from_merged(all_merged: dict, sample_names: list[str]):
             if k not in seen:
                 seen.add(k)
                 keys.append(k)
-            present[k].add(sname)
+            present[k][sname] = r.get("result") or r.get("status") or "✓"
 
     grouped = defaultdict(list)
     for (cat, gene, note) in keys:
         row = [gene, note]
-        row.extend("✓" if s in present[(cat, gene, note)] else "" for s in sample_names)
+        row.extend(present[(cat, gene, note)].get(s, "") for s in sample_names)
         grouped[cat].append(row)
 
     headers = ["Gene", "Note", *sample_names]
@@ -641,10 +669,18 @@ def render_run_pdf(
         """
         Width proportions for the virulence factors table.
         """
-        fixed_fracs = [0.10, 0.36]
+        fixed_fracs = [0.16, 0.20] if "Capsule" in vf_grouped else [0.10, 0.36]
         fixed_w = [doc_width * f for f in fixed_fracs]
         rem = max(doc_width - sum(fixed_w), 1.0)
         samp_w = [rem / n_samples] * n_samples if n_samples > 0 else []
+        if "Capsule" in vf_grouped and n_samples:
+            # Give longer capsule results enough space without widening all
+            # columns equally or clipping longer results in large cohorts.
+            needed = [max(16, max(stringWidth(row[2 + i], "Helvetica", 8) + 4
+                                  for row in vf_grouped["Capsule"])) for i in range(n_samples)]
+            if sum(needed) <= rem:
+                extra = (rem - sum(needed)) / n_samples
+                samp_w = [width + extra for width in needed]
         return fixed_w + samp_w
 
     def _amr_colwidths(doc_width: float, n_samples: int) -> List[float]:
@@ -664,30 +700,44 @@ def render_run_pdf(
     # Virulence section (from merged rows; wrapped Note; category headers)
     # ------------------------------------------------------------------
     if run_vf:
-        story.append(Paragraph("Virulence factors (presence/absence per sample)", h2_style))
+        title = 'Typing and virulence' if any(m.get('typing') for m in all_merged.values()) else 'Virulence factors (presence/absence per sample)'
+        story.append(Paragraph(title, h2_style))
+        status_marks = PDF_STATUS_MARKS
+        has_vf_status = any(r.get("status") for merged in all_merged.values() for r in merged.get("vf", []))
+        if has_vf_status:
+            story.append(Paragraph(
+                "F = Present-full-length; P = Present-partial; - = Absent; ND = Not detected.", note_style))
 
         has_vf = any(vf_grouped.values())
         if not has_vf:
             story.append(Paragraph("<i>No virulence factors detected across samples</i>", styles["Normal"]))
         else:
             # Rotated sample headers if >5
-            if len(samples) > 5:
+            if has_vf_status and len(samples) > 5:
+                status_hdr_style = ParagraphStyle("StatusHeader", parent=rot_hdr_style, fontSize=8, leading=9)
+                header_height = max(stringWidth(str(s), status_hdr_style.fontName, 8) for s in samples) + 16
+                sample_headers = [RotatedLabel(str(s), status_hdr_style, angle=90, pad=10, box_h=header_height) for s in samples]
+            elif len(samples) > 5:
                 sample_headers = [RotatedLabel(str(s), rot_hdr_style, angle=HEADER_TILT_DEGREES, box_h=HEADER_ROW_HEIGHT) for s in samples]
             else:
                 sample_headers = [str(s) for s in samples]
 
-            cols = ["Gene", "Description"] + sample_headers
+            cols = ["Gene / Finding" if "Capsule" in vf_grouped else "Gene", "Description"] + sample_headers
             data: List[List] = [cols]
 
-            for cat in sorted(vf_grouped.keys(), key=str.lower):
+            capsule_style = ParagraphStyle("CapsuleType", parent=note_style, alignment=TA_CENTER,
+                                           fontSize=8, leading=10)
+            for cat in sorted(vf_grouped.keys(), key=lambda value: (value == "Capsule", value.lower())):
                 # Category subheader row spanning whole width
                 data.append([f"Category: {cat}"] + [""] * (len(cols) - 1))
 
                 # Rows are [gene, note, marks...]; wrap the note into a Paragraph
                 for row in vf_grouped[cat]:
-                    gene = row[0]
+                    gene = Paragraph(_xml_escape(row[0]), note_style)
                     note = Paragraph(_xml_escape(row[1]) if row[1] else "", note_style)
-                    marks = row[2:]
+                    marks = [status_marks.get(value, value) for value in row[2:]]
+                    if cat in ("Capsule", "Typing"):
+                        marks = [Paragraph(_xml_escape(value), capsule_style) for value in marks]
                     data.append([gene, note] + marks)
 
             vf_tbl = _safe_table(
@@ -707,6 +757,9 @@ def render_run_pdf(
             )
 
             total_cols = len(cols)
+            if "Capsule" in vf_grouped:
+                vf_tbl.setStyle(TableStyle([("LEFTPADDING", (2, 0), (-1, -1), 2),
+                                           ("RIGHTPADDING", (2, 0), (-1, -1), 2)]))
             for r in range(1, len(data)):
                 if isinstance(data[r][0], str) and data[r][0].startswith("Category:"):
                     vf_tbl.setStyle(TableStyle([
@@ -816,7 +869,7 @@ def write_consolidated_tsv(
 
     # ---- Collect virulence keys ----
     vf_order, vf_seen = [], set()
-    vf_presence = defaultdict(set)
+    vf_presence = defaultdict(dict)
 
     # ---- AMR acquired ----
     acq_order, acq_seen = [], set()
@@ -828,14 +881,14 @@ def write_consolidated_tsv(
 
     for sname, merged in all_merged.items():
         # VF
-        for row in (merged.get("vf") or []):
+        for row in report_panel_rows(merged):
             cat = row.get("category") or row.get("functional_category") or "Misc"
             gene = row.get("gene") or row.get("name") or ""
             note = row.get("note") or row.get("notes") or ""
             key = (cat, gene, note)
             if key not in vf_seen:
                 vf_seen.add(key); vf_order.append(key)
-            vf_presence[key].add(sname)
+            vf_presence[key][sname] = row.get("result") or row.get("status") or "1"
 
         # AMR acquired. Normalized per-sample data stores acquired and mutation
         # records together under "amr" and distinguishes them with "type".
@@ -872,7 +925,7 @@ def write_consolidated_tsv(
                 w.writerow(["Category", "Gene", "Note", *sample_names])
             for (cat, gene, note) in vf_order:
                 row = [cat, gene, note]
-                row.extend("1" if s in vf_presence[(cat, gene, note)] else "" for s in sample_names)
+                row.extend(vf_presence[(cat, gene, note)].get(s, "") for s in sample_names)
                 w.writerow(row)
             w.writerow([])  # spacer
 

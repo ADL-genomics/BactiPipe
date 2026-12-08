@@ -7,7 +7,7 @@ import hashlib
 import os
 import re
 import shutil
-import subprocess
+from bactipipe import command_audit as subprocess
 import uuid
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
@@ -485,6 +485,7 @@ def _identify_assembly_once(
         json.dumps(provenance, indent=2, sort_keys=True) + "\n"
     )
     os.replace(temporary_provenance, output / "analysis_provenance.json")
+    subprocess.record('sample_provenance', sample=sample_id, data=provenance)
     return result
 
 

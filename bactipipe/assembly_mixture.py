@@ -11,7 +11,7 @@ import gzip
 import csv
 import hashlib
 import json
-import subprocess
+from bactipipe import command_audit as subprocess
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
